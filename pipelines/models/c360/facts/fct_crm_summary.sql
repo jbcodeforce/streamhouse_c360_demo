@@ -1,7 +1,14 @@
 {{ config(
     materialized = 'materialized_table',
     distributed_by={'columns': ['qscope'], 'buckets': 1},
-   
+      tableflow={
+        'table_formats': ['ICEBERG'],
+        'storage': {'kind': 'Managed'},
+        'config': {
+            'retention_ms': 604800000,
+            'error_handling': {'mode': 'LOG', 'target': 'error_log'},
+        },
+    },
     with= {
         'changelog.mode': 'upsert',
         'connector': 'confluent',

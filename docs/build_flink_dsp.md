@@ -1,7 +1,7 @@
 # Build Flink Processing
 
 !!! info "Version"
-    **Last updated:** 2026-11-24
+    **Last updated:** 2026-11-30
 
 This section addresses the Flink pipeline definition and management using [Confluent dbt](https://pypi.org/project/dbt-confluent/) plugin.
 
@@ -11,9 +11,18 @@ We want to implement the following pipeline to process the raw/bronze layer of r
 
 ![](./diagrams/stream-flink.drawio.png)
 
-To a silver layer which includes clean source data, with no duplicate, reflecting a canonical model and filtered records. The golden layer includes the `star schema` dimensions and facts. For this demonstration the c360-profile defines analytics about a customer based on the buying transactions done so far.
+To a silver layer which includes clean source data, with no duplicate, reflecting a canonical model and filtered records. The golden layer includes the `star schema` dimensions and facts. 
+
+For this demonstration the following data products are implemented:
+
+| product name | scope |
+| --- |--- |
+| c360-profile | defines analytics about a customer based on the buying transactions done so far |
+| crm-summary | |
 
 The Confluent Cloud Flink statement organization reflects the medallion and star schema structure. The Flink statements run in a compute pool already created via the Terraform deployment (or reused and referenced in `FLINK_COMPUTE_POOL_ID`).
+
+### Initialize a shift-left project
 
 1. First, create the pipeline folder to manage the different Flink SQL statements, using the star schema pattern. This can be done manually or using a tool from [flink-tools-for-agents](https://github.com/jbcodeforce/flink-tools-for-agents/tree/main/tools/dbt) project, which complement the dbt Confluent CLI:
     ```sh
@@ -77,6 +86,8 @@ The Confluent Cloud Flink statement organization reflects the medallion and star
         └── tests
     ```
 
+### Study & analyze existing data
+
 1. Use the Confluent Cloud Workspace to develop query by using an incremental approach: starts by selecting the different sources, to assess data quality. We will illustrate the approach for beginner.
 
     1. Assess the source table structure. Run the SQL: `show create table cdc.public.customers`
@@ -121,7 +132,30 @@ The Confluent Cloud Flink statement organization reflects the medallion and star
 
 1. We can continue the data analysis and finally build the following Flink SQL for filtering and data cleaning. See the [Flink source processing folder](https://github.com/jbcodeforce/streamhouse_c360_demo/tree/main/flink_sqls).
 
-1. To be able to connect to Confluent Cloud, we need to set the environment variables for API keys and secrets. The following script loads those from Terraform output
+## Debezium envelop processing
+1. To demonstrate Debezium envelop processing, the [src_customers.sql](https://github.com/jbcodeforce/streamhouse_c360_demo/tree/main/pipelines/models/crm/sources/src_customers.sql) includes hooks to change the cdc table definition settings:
+    ```sql
+         pre_hook=[
+        "ALTER TABLE {{ source('cdc', 'customers') }} SET ( 'changelog.mode' = 'append')", 
+        "ALTER TABLE {{ source('cdc', 'customers') }} SET ('value.format' = 'avro-registry')",
+    ]
+    ```
+
+    With this configuration, it is now possible to work on the before and after fields.
+    ```sql
+    SELECT
+        coalesce(IF(op= 'd', before.first_name, after.first_name), 'NULL') as first_name,
+        ...
+        TO_TIMESTAMP_LTZ(IF(op= 'd', before.created_at, after.created_at), 'yyyy-MM-dd''T''HH:mm:ss.SSSSSS''Z''') as registration_date,
+        ...
+    FROM {{ source('cdc', 'customers') }}
+    ```
+
+    For the records loaded the first time into the topic the `op` = r. Deduplication may done by using row_number() function. 
+
+### dbt profile
+
+1. To be able to connect to Confluent Cloud, within the backend component,  we need to set the environment variables for API keys and secrets. The following script loads those from Terraform output
     ```sh
     source ./scripts/set_env_from_tf.sh
     ```
@@ -169,6 +203,7 @@ The Confluent Cloud Flink statement organization reflects the medallion and star
 
     This is a generic profile for Confluent Cloud  that uses environment variables to avoid sharing secrets in yaml file.
 
+### Star schema completion
 1. Continue to create the following Flink statements to filter and transform raw CDC topics, and create dimensions and facts for the analytics.
 
 The [path is pipelines/models/c360](https://github.com/jbcodeforce/streamhouse_c360_demo/tree/main/pipelines/models/c360)
@@ -178,7 +213,7 @@ The [path is pipelines/models/c360](https://github.com/jbcodeforce/streamhouse_c
 | cdc.public.accounts | sources | src_accounts | Deduplicate, flatten, filter, transform |
 | cdc.public.customers | sources | src_customers | Deduplicate, flatten, filter, transform |
 | cdc.public.transactions| sources | src_transactions | Deduplicate, flatten, filter, transform |
-| src_customers | dimension |  dim_customers| Compute customer dimension |
+| dim_customers | dimension |  dim_customers| Compute customer dimension |
 | src_customers, src_account | dimension |  dim_customers| Compute transaction cross account metrics |
 | dim_customers, | facts | fct_c360_profiles |
 
@@ -187,21 +222,44 @@ The [path is pipelines/models/c360](https://github.com/jbcodeforce/streamhouse_c
 │   ├── dimensions
 │   │   ├── dim_account_tx_agg.sql
 │   │   ├── dim_account_tx_agg.yml
-│   │   ├── dim_customers.sql
-│   │   ├── dim_customers.yml
 │   │   ├── dim_transactions.sql
 │   │   ├── dim_transactions.yml
 │   │   ├── dim_tx_x_account.sql
 │   │   └── dim_tx_x_account.yml
 │   ├── facts
-│   │   └── fct_c360_profile.sql
+│   │   ├── fct_c360_profile.sql
+│   │   ├── fct_c360_profile.yml
+│   │   ├── fct_crm_summary.sql
+│   │   ├── fct_crm_summary.yml
+│   │   ├── fct_hourly_tx_metrics.sql
+│   │   ├── fct_hourly_tx_metrics.yml
+│   │   ├── fct_merchant_streak.sql
+│   │   └── fct_merchant_streak.yml
+│   └── sources
+│       ├── src_transactions_v2.sql
+│       ├── src_transactions_v2.yml
+│       ├── src_transactions.sql
+│       └── src_transactions.yml
+├── crm
+│   ├── dimensions
+│   │   ├── dim_customers.sql
+│   │   └── dim_customers.yml
+│   ├── facts
+│   │   ├── fct_crm_by_country.sql
+│   │   ├── fct_crm_by_country.yml
+│   │   ├── fct_crm_by_gender.sql
+│   │   ├── fct_crm_by_gender.yml
+│   │   ├── fct_crm_by_generation.sql
+│   │   ├── fct_crm_by_generation.yml
+│   │   ├── fct_crm_by_segment.sql
+│   │   └── fct_crm_by_segment.yml
 │   └── sources
 │       ├── src_accounts.sql
 │       ├── src_accounts.yml
+│       ├── src_cards.sql
+│       ├── src_cards.yml
 │       ├── src_customers.sql
-│       ├── src_customers.yml
-│       ├── src_transactions.sql
-│       └── src_transactions.yml
+│       └── src_customers.yml
 ├── deploy_manifest.json
 └── sources.yaml
 ```

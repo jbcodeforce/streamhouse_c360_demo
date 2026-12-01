@@ -25,6 +25,7 @@ The resources created are illustrated in the following figure:
 ### Pre-requisites
 
 * Get [Terraform cli](https://developer.hashicorp.com/terraform/tutorials/aws-get-started/install-cli)
+* **AWS account** - This demo runs on AWS
 * Get [aws CLI](https://docs.aws.amazon.com/cli/latest/userguide/getting-started-install.html)
 * Get psql client to query Postgresql instance:
     ```
@@ -190,10 +191,5 @@ It is possible to retrieve the secret ARN from secrets manager:
 * And have some records
   ![](./images/ccloud/cdc_cust_records.png)
 
-### Backend does not write to Kafka
 
-Once the CDC connector is running, it is the **only** writer of the
-`cdc.public.*` topics. The backend only writes to RDS (the source of truth);
-it contains no Kafka producer for customers, accounts or transactions, so
-changes cannot be published twice.
 

@@ -128,7 +128,23 @@ When the architecture is applied to the Confluent technology stack, Streamhouse 
 
 ### Shifting to real-time processing
 
-Preparing medallion layers is possible by using data already in Kafka. The classical batch processing can be shifted to the left of the architecture by doing transformation, filtering, and deduplication to build the silver layer in Kafka topics using Flink processing.
+Classical context for data transformation is to move, transform and load data from operational data plane to analytical data plane
+
+![](https://jbcodeforce.github.io/flink-studies/methodology/diagrams/data_op_data_planes.drawio.png)
+
+The medallion architecture, a three-layered approach, is a common framework for organizing data lakes.
+
+![](https://jbcodeforce.github.io/flink-studies/methodology/diagrams/medallion_arch.drawio.png)
+
+The classical high-level approach to move data from Kafka topics to lake house often relies on complex ETL pipelines, manual data wrangling, and custom governance processes. It is error prone, work to map each one into an Iceberg table by hand.
+
+![](https://jbcodeforce.github.io/flink-studies/techno/diagrams/tf_hl_current_flow.drawio.png)
+
+The bronze landing zone will have raw tables with Iceberg Metadata. The different ELT batch processing pipelines address deduplication, business metric creations, enforcing business rules and constraints. SQL based ETL processing can easily ported to real-time processing: we recommend [reading this chapter](https://jbcodeforce.github.io/flink-studies/methodology/data_as_a_product/) to review the methodology to develop Streamhouse solution.  See also [this flink project tool](https://github.com/jbcodeforce/flink-tools-for-agents/tree/main/tools/) to jump start your Kimball Flink project. 
+
+In a lot of event-driven architectures, the data is already in Kafka, therefore it is more efficient in term of cost to do transformation, enrichment, filtering from bronze to gold in real-time processing within Flink.
+
+So the classical batch processing can be shifted to the left of the architecture by doing transformation, filtering, and deduplication to build the silver layer in Kafka topics using Flink processing.
 
 <figure markdown='span'>
 ![](./diagrams/raw-to-sink.drawio.png)
@@ -380,6 +396,45 @@ The frontend also exposes the monthly dollar amount per Flink pipeline:
 
 The code that supports the implementation is in [backend/data_products/confluent_client.py](https://github.com/jbcodeforce/streamhouse_c360_demo/blob/main/apps/backend/data_products/confluent_client.py), and uses the REST API for billing combined with compute pool and statement name information. 
 
+### Tableflow 
+
+Tableflow is enabled at the topic level. It may be done via User interface, CLI, dbt or terraform. As [Confluent dbt adapter](zhttps://docs.confluent.io/cloud/current/flink/operate-and-deploy/dbt-adapter-reference.html#tableflow) supports defining Tableflow within the config, we will use this approach for some of the fact tables.
+
+
+```json
+{{ config(
+    materialized='materialized_table',
+    tableflow={
+        'table_formats': ['ICEBERG'],
+        'storage': {'kind': 'Managed'},
+        'config': {
+            'retention_ms': 604800000,
+            'error_handling': {'mode': 'LOG', 'target': 'error_log'},
+        },
+    },
+) }}
+```
+
+Configuring Tableflow requires a Confluent Cloud global API key (global_api_key and global_api_secret in your profile) rather than a region-scoped Flink API key
+
+#### The Key Steps
+
+To use your own buckets:
+
+1. Create an S3 Bucket/ Azure Storage/ GCP cloud storage  or use Confluent storage service (based on s3)
+1. Establish a secure connection between Confluent Cloud and your AWS account.
+1. Create IAM Policies and Roles: Define permissions for S3 access and create an IAM role that Confluent Cloud can assume.
+1. Enable Tableflow: Activate Tableflow for specific Kafka topics to begin syncing data to your S3 bucket.
+
+[See this lab](https://github.com/confluentinc/confluent-cloud-flink-workshop/blob/master/tableflow-labs/lab3.md) for step by step instruction using the AWS and Confluent consoles.
+
+
+#### Integrate TableFlow Catalog with AWS Glue Catalog and then Query with Athena
+
+1. Create a Glue Provider Integration: Set up a separate IAM role and permissions for Glue access.
+1. Configure Catalog Integration: Link Confluent Cloud to AWS Glue Data Catalog to register Iceberg tables.
+1. Query with Athena: Use Athena to run SQL queries on the Iceberg tables synced by Tableflow.
+
 
 ### Future features
 
@@ -507,12 +562,22 @@ The following steps are generic and may be supported by different tools:
 
 --- 
 
+## Clean Up
+
+> [!WARNING]
+> **Don't skip this!** [See special chapter](./cleanup.md)
+>
+> Avoid unexpected charges by cleaning up when you're done.
+
 ## Sources for information
 
 * [My living Flink study book](https://jbcodeforce.github.io/flink-studies/) with best practices, methodology, and code samples
 * [Confluent Stream Processing with Confluent Cloud for Apache Flink](https://docs.confluent.io/cloud/current/flink/overview.html)
 * [Streamhouse](https://streamhouse.com/) web site
 * [Your Business, Always Current. Streamhouse - The Data Architecture for the Age of AI.](https://master.www.confluent.io/blog/streamhouse-your-business-always-current/)
+* [Connect to RDS using psql](https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/USER_ConnectToPostgreSQLInstance.psql.html)
+* [Troubleshooting connections to your RDS for PostgreSQL instance](https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/USER_ConnectToPostgreSQLInstance.Troubleshooting.html)
+* [Event-driven architecture and design patterns - JBoyer's book](https://jbcodeforce.github.io/eda-studies/)
 
 !!! info "Version"
     **Last updated:** 2026-11-24

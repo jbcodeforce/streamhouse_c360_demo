@@ -4,6 +4,7 @@ This project is under heavy development. Still a little bit fragile.
 
 ## Updates
 
+* 11/30/2026: Add monitoring with grafana and prometheus. Add section on shift left and ETL. Update to flink development chapter.
 * 11/24/2026: Add time windows. Fix issues in doc and in backend. Add new first page with 3D animations.
 * 11/09/2026: Adapt transactions, customers to be able to reuse Kaggle dataset, slightly modified. Add Cards for fraud detection, and merchant insights. Remove mock code. Add snapshot query compute pool.
 * 11/06/2026 Change docs in mkdocs. Clean data for scenarios.
@@ -16,6 +17,9 @@ This project is under heavy development. Still a little bit fragile.
 * 10/21/2026: Add data products pipeline view
 * 10/19/2026: Add generation of 200 transactions from frontend
 * 10/04/2026: Creation with the help of AI agent, like IBM Bob, Pi, Claude, micro managed: The structure of the project and code approach is mine, the feature scaling and user interface is AI based.  
+
+
+**Audience:** Developer and SRE to understand a classical Data Steaming Processing implementation and deployment
 
 ## Documentation
 

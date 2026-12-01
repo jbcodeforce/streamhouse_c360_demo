@@ -38,6 +38,14 @@ WITH mapped AS (
     coalesce(IF(op= 'd', before.credit_score, after.credit_score), 350) as credit_score,
     `$rowtime` as event_ts
     FROM {{ source('cdc', 'customers') }}
+),
+deduped AS (
+    SELECT *,
+        ROW_NUMBER() OVER (
+            PARTITION BY customer_id
+            ORDER BY event_ts DESC
+        ) AS deduplication_rank
+    FROM mapped
 )
 SELECT 
     customer_id,
@@ -58,4 +66,4 @@ SELECT
     retirement_age,
     credit_score,
     event_ts
-FROM mapped
+FROM deduped WHERE deduplication_rank = 1

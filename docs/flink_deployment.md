@@ -73,6 +73,24 @@ This section describes how the different Flink pipelines are defined, deployed a
 
 ## Pipeline definitions
 
+### CDC with Debezium
+
+Debezium ensures that all changes for a single database row are sent to the same Kafka partition. Debezium uses the table's Primary Key as the Kafka message key. Kafka guarantees total order of messages within a single partition.
+
+All updates to the account_number = 'ACC0005' go to the same kafka partition. With one partition, Flink will have one source operator and order will be kept. Flink partitioning use the key defined for the sink table, or the joins condition.
+
+Flink uses a set of internal mechanisms to ensure that the logical order of database changes is preserved, even when performing complex operations like joins or windowing. As input streams are upserts, Flink maintains a materialized state and uses retraction logic to keep state per key.
+
+CDC streams contain INSERT, UPDATE (often split into UPDATE_BEFORE and UPDATE_AFTER), and DELETE operations. If a record in the left table is updated, Flink sends a "retraction" (a -D or -U message) to the join operator to "undo" the previous join result before emitting the new one.
+
+Flink often inserts a hidden operator called ChangelogNormalize. This operator keeps the latest state of each primary key in memory. If Debezium sends updates out of order (due to a rare Kafka retry), this operator can reconcile them to ensure only the "latest" version is joined.
+
+For time window, ordering may not be that critical. Still, Flink may use the timestamp of the source.ts_ms or the kafka $rowtime. Flink reorders record internally based on the used timestamp before putting them into a window. A late event may go out of the window. The watermark settings are important. A watermark is a "marker" in the stream that tells Flink: "I am confident no more messages with a timestamp earlier than X will arrive." Flink waits for the watermark to pass the end of a window before it calculates and emits the result.
+
+Flink 1.19+ introduced direct support for Changelog Window Aggregation. This allows the window to subtract the "old" values and add the "new" values if an update arrives for a record already counted in a window.
+
+The debezium configuration is in [IaC/connector/connector.tf](https://github.com/jbcodeforce/streamhouse_c360_demo/blob/main/IaC/connector/connector.tf).
+
 ### Sources
 
 The first layer of models references the existing CDC topics, declared in [`pipelines/models/sources.yaml`](https://github.com/jbcodeforce/streamhouse_c360_demo/blob/main/pipelines/models/sources.yaml):
@@ -239,6 +257,20 @@ dbt does not support undeploying. The [flink-tools-for-agents](https://github.co
     uv run flink-sql-deploy --sql-dir ../streamhouse_c360_demo/pipelines/models drop-tables --group crm
     uv run flink-sql-deploy --sql-dir ../streamhouse_c360_demo/pipelines/models drop-tables --group c360
     ```
+
+## Monitoring
+
+Confluent cloud console offers user interface for compute pool and statement metrics:
+
+
+* Compute pool metrics
+    ![](./images/monitoring/computepool_metrics.png)
+
+* Statement level metrics
+    ![](./images/monitoring/statement_metrics.png)
+
+It is possible to enable Prometheus scrapping and build Grafana Dashboard. [See this folder](https://github.com/jbcodeforce/streamhouse_c360_demo/tree/main/IaC/local/monitoring) and the [scripts to start containers for grafana and prometheus]()
+
 
 ## Remove the infrastructure
 
