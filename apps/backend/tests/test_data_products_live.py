@@ -637,6 +637,23 @@ def test_get_flink_pool_costs_follows_pagination(monkeypatch):
     assert "page_token=TOK" in calls[1]["url"]  # second request followed the next token
 
 
+def test_get_flink_pool_costs_widens_single_day_window(monkeypatch):
+    # The Cost API 400s unless start < end; month-to-date on the 1st is start == end.
+    seen: list[dict] = []
+
+    def fake_get(url, params=None, auth=None, timeout=None):
+        seen.append(params)
+        return _Resp({"data": [], "metadata": {}})
+
+    monkeypatch.setattr(confluent_client.httpx, "get", fake_get)
+    client = confluent_client.ConfluentClient(settings_obj=_settings())
+
+    client.get_flink_pool_costs(date(2026, 12, 1), date(2026, 12, 1))
+
+    assert seen[0]["start_date"] == "2026-12-01"
+    assert seen[0]["end_date"] == "2026-12-02"
+
+
 def test_get_flink_pool_costs_best_effort(monkeypatch):
     def boom(*a, **k):
         raise httpx.HTTPError("down")

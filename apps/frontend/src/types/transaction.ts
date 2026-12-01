@@ -23,3 +23,14 @@ export interface Transaction extends TransactionCreate {
   transaction_id: string
   created_at: string
 }
+
+export interface StreamStatus {
+  running: boolean
+  interval_seconds: number | null
+  customer_id: string | null
+  started_at: string | null
+  generated: number
+  last_transaction_at: string | null
+  last_error: string | null
+}
+

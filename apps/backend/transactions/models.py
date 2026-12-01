@@ -40,3 +40,15 @@ class Transaction(TransactionCreate):
     model_config = ConfigDict(from_attributes=True)
     transaction_id: UUID
     created_at: datetime
+
+
+class StreamStatus(BaseModel):
+    """State of the continuous (live) transaction generator."""
+
+    running: bool
+    interval_seconds: float | None = None
+    customer_id: UUID | None = None
+    started_at: datetime | None = None
+    generated: int = 0
+    last_transaction_at: datetime | None = None
+    last_error: str | None = None

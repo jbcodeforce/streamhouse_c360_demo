@@ -2,9 +2,15 @@ import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { ApiError } from '../api/client'
 import { listScenarios, runScenario } from '../api/scenarios'
-import { generateTransactions, type GenerateTransactionsOptions } from '../api/transactions'
+import {
+  generateTransactions,
+  getStreamStatus,
+  startStream,
+  stopStream,
+  type GenerateTransactionsOptions,
+} from '../api/transactions'
 import type { ScenarioDefinition, ScenarioResult } from '../types/scenario'
-import type { Transaction } from '../types/transaction'
+import type { StreamStatus, Transaction } from '../types/transaction'
 
 // James Carter (see apps/backend/customers/data/customers.csv)
 const CARTER_CUSTOMER_ID = '00000000-0000-0000-0000-ef1234567890'
@@ -120,6 +126,85 @@ function GenerationScenario({ title, description, buttonLabel, options }: Genera
   )
 }
 
+const STREAM_POLL_MS = 2000
+
+function ContinuousScenario() {
+  const [status, setStatus] = useState<StreamStatus | null>(null)
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  const running = status?.running ?? false
+
+  useEffect(() => {
+    let cancelled = false
+    const refresh = () =>
+      getStreamStatus()
+        .then((s) => { if (!cancelled) setStatus(s) })
+        .catch(() => { /* transient; keep the last known status */ })
+    void refresh()
+    if (!running) return () => { cancelled = true }
+    const timer = setInterval(() => void refresh(), STREAM_POLL_MS)
+    return () => {
+      cancelled = true
+      clearInterval(timer)
+    }
+  }, [running])
+
+  async function toggle() {
+    setBusy(true)
+    setError(null)
+    try {
+      setStatus(await (running ? stopStream() : startStream()))
+    } catch (e) {
+      setError(e instanceof ApiError ? e.message : 'Failed to update the continuous generation')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const title = 'Run continuous transactions'
+  return (
+    <section className="cep-detail scenario-card" aria-label={title}>
+      <div className="cep-detail__head">
+        <div>
+          <h3 className="cep-detail__title">{title}</h3>
+          <p className="cep-detail__desc">
+            Keep writing new realistic transactions at a steady pace, timestamped now,
+            across all active accounts and cards, until you stop it.
+          </p>
+        </div>
+        <button
+          className={running ? 'btn btn--secondary' : 'btn'}
+          onClick={() => void toggle()}
+          disabled={busy}
+          style={{ flexShrink: 0 }}
+        >
+          {running ? 'Stop continuous transactions' : 'Start continuous transactions'}
+        </button>
+      </div>
+
+      {error && <div className="status-msg status-msg--error">{error}</div>}
+      {status?.last_error && (
+        <div className="status-msg status-msg--error">{status.last_error}</div>
+      )}
+
+      {status && (running || status.generated > 0) && (
+        <div className="cep-result">
+          <div className="cep-result__meta">
+            <span className={`source-pill${running ? ' source-pill--live' : ''}`}>
+              {running ? 'running' : 'stopped'}
+            </span>
+            <span className="analytics-meta__ts">
+              {status.generated} transaction{status.generated !== 1 ? 's' : ''} written
+              {status.last_transaction_at &&
+                ` — last at ${new Date(status.last_transaction_at).toLocaleTimeString()}`}
+            </span>
+          </div>
+        </div>
+      )}
+    </section>
+  )
+}
+
 export default function ScenariosPage() {
   const [scenarios, setScenarios] = useState<ScenarioDefinition[]>([])
   const [selected, setSelected] = useState<ScenarioDefinition | null>(null)
@@ -185,6 +270,7 @@ export default function ScenariosPage() {
         buttonLabel="Create transactions for Mr Carter"
         options={{ customerId: CARTER_CUSTOMER_ID, count: CARTER_TRANSACTION_COUNT }}
       />
+      <ContinuousScenario />
       </div>
 
       <div className="scenarios-section scenarios-section--cep">

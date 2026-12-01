@@ -94,16 +94,18 @@ def generate(
     count: int = DEFAULT_COUNT,
     now: datetime | None = None,
     rng: random.Random | None = None,
+    live: bool = False,
 ) -> list[Transaction]:
     """Return *count* transactions, oldest first.
 
     ~70% go on an unexpired card of an eligible account (customer derived from
     the card's account); the rest go on an eligible checking account. With no
-    eligible card, every transaction is account-based.
+    eligible card, every transaction is account-based. With *live*, the batch
+    starts at *now* instead of seven days back.
     """
     rng = rng or random.Random()
     now = now or datetime.now(tz=timezone.utc)
-    start = (now - START_OFFSET).replace(microsecond=0)
+    start = (now if live else now - START_OFFSET).replace(microsecond=0)
 
     eligible = {a.account_id: a for a in accounts if a.status == "ACTIVE" and a.closed_date is None}
     today = now.date() if isinstance(now, datetime) else date.today()

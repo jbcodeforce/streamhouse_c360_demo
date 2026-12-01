@@ -16,6 +16,7 @@ from api.data_product_resource import router as data_product_router
 from api.scenario_resource import router as scenario_router
 from api.transaction_resource import router as transaction_router
 from config import settings
+from transactions import streamer
 
 logger = logging.getLogger("c360.main")
 
@@ -47,6 +48,7 @@ async def lifespan(app: FastAPI):
     settings.log_summary(logger)
     bootstrap.init_and_seed()
     yield
+    streamer.stop()
     # Close any cached chat (RTCE MCP) sessions on shutdown.
     try:
         from chat import agent as chat_agent

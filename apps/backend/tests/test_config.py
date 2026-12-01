@@ -51,3 +51,12 @@ def test_settings_summary_and_log():
     mock_logger = MagicMock(spec=logging.Logger)
     settings.log_summary(mock_logger)
     assert mock_logger.info.called
+
+
+def test_tx_interval_seconds_defaults_and_reads_env(tmp_path):
+    from config import Settings
+
+    env = tmp_path / ".env"
+    env.write_text("TX_INTERVAL_SECONDS = 1.5\n")
+    assert Settings(_env_file=str(env)).TX_INTERVAL_SECONDS == 1.5
+    assert Settings(_env_file=None).TX_INTERVAL_SECONDS == 0.5

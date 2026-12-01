@@ -171,6 +171,52 @@ describe('ScenariosPage generation scenarios', () => {
   })
 })
 
+describe('ScenariosPage continuous generation', () => {
+  const _STOPPED = {
+    running: false, interval_seconds: null, customer_id: null, started_at: null,
+    generated: 0, last_transaction_at: null, last_error: null,
+  }
+  const _RUNNING = { ..._STOPPED, running: true, interval_seconds: 2, generated: 3 }
+
+  it('starts and then stops the continuous stream', async () => {
+    vi.spyOn(api, 'listScenarios').mockResolvedValue(_SCENARIOS)
+    const getStatus = vi.spyOn(txnApi, 'getStreamStatus').mockResolvedValue(_STOPPED)
+    const start = vi.spyOn(txnApi, 'startStream').mockImplementation(async () => {
+      getStatus.mockResolvedValue(_RUNNING)
+      return _RUNNING
+    })
+    const stop = vi.spyOn(txnApi, 'stopStream').mockImplementation(async () => {
+      getStatus.mockResolvedValue({ ..._RUNNING, running: false })
+      return { ..._RUNNING, running: false }
+    })
+    renderPage()
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Start continuous transactions' }))
+    expect(start).toHaveBeenCalledTimes(1)
+    expect(await screen.findByText(/3 transactions written/)).toBeInTheDocument()
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Stop continuous transactions' }))
+    expect(stop).toHaveBeenCalledTimes(1)
+    expect(await screen.findByRole('button', { name: 'Start continuous transactions' })).toBeInTheDocument()
+  })
+
+  it('shows the stop button when a stream is already running', async () => {
+    vi.spyOn(api, 'listScenarios').mockResolvedValue(_SCENARIOS)
+    vi.spyOn(txnApi, 'getStreamStatus').mockResolvedValue(_RUNNING)
+    renderPage()
+    expect(await screen.findByRole('button', { name: 'Stop continuous transactions' })).toBeInTheDocument()
+  })
+
+  it('shows an error when starting fails', async () => {
+    vi.spyOn(api, 'listScenarios').mockResolvedValue(_SCENARIOS)
+    vi.spyOn(txnApi, 'getStreamStatus').mockResolvedValue(_STOPPED)
+    vi.spyOn(txnApi, 'startStream').mockRejectedValue(new ApiError(500, 'boom'))
+    renderPage()
+    await userEvent.click(await screen.findByRole('button', { name: 'Start continuous transactions' }))
+    expect(await screen.findByText(/boom/)).toBeInTheDocument()
+  })
+})
+
 describe('ScenariosPage CEP section', () => {
   it('renders three pattern cards', async () => {
     vi.spyOn(api, 'listScenarios').mockResolvedValue(_SCENARIOS)

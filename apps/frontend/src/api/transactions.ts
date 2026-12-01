@@ -1,4 +1,4 @@
-import type { Transaction, TransactionCreate } from '../types/transaction'
+import type { StreamStatus, Transaction, TransactionCreate } from '../types/transaction'
 import { request } from './client'
 
 export function listTransactions(): Promise<Transaction[]> {
@@ -30,4 +30,24 @@ export function generateTransactions(options?: GenerateTransactionsOptions): Pro
   return request<Transaction[]>(qs ? `/transactions/generate?${qs}` : '/transactions/generate', {
     method: 'POST',
   })
+}
+
+export function getStreamStatus(): Promise<StreamStatus> {
+  return request<StreamStatus>('/transactions/stream')
+}
+
+export function startStream(options?: { customerId?: string; intervalSeconds?: number }): Promise<StreamStatus> {
+  const searchParams = new URLSearchParams()
+  if (options?.customerId) searchParams.set('customer_id', options.customerId)
+  if (options?.intervalSeconds !== undefined) {
+    searchParams.set('interval_seconds', String(options.intervalSeconds))
+  }
+  const qs = searchParams.toString()
+  return request<StreamStatus>(qs ? `/transactions/stream/start?${qs}` : '/transactions/stream/start', {
+    method: 'POST',
+  })
+}
+
+export function stopStream(): Promise<StreamStatus> {
+  return request<StreamStatus>('/transactions/stream/stop', { method: 'POST' })
 }

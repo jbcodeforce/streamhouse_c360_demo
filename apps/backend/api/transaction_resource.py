@@ -6,8 +6,8 @@ from uuid import UUID
 
 from fastapi import APIRouter, HTTPException, Query
 
-from transactions import service
-from transactions.models import Transaction, TransactionCreate
+from transactions import service, streamer
+from transactions.models import StreamStatus, Transaction, TransactionCreate
 
 router = APIRouter(prefix="/transactions", tags=["transactions"])
 
@@ -21,6 +21,27 @@ def generate_transactions(
         return service.generate(customer_id=customer_id, count=count)
     except service.NoEligibleAccountsError:
         raise HTTPException(status_code=409, detail="No active accounts available")
+
+
+# Declared before "/{transaction_id}" so "stream" is not parsed as an id.
+@router.get("/stream", response_model=StreamStatus)
+def stream_status() -> StreamStatus:
+    return streamer.status()
+
+
+@router.post("/stream/start", response_model=StreamStatus)
+def start_stream(
+    customer_id: UUID | None = None,
+    interval_seconds: float = Query(default=streamer.DEFAULT_INTERVAL_SECONDS, ge=0.1, le=60),
+) -> StreamStatus:
+    """Start continuously writing live transactions (no-op if already running)."""
+    return streamer.start(customer_id=customer_id, interval_seconds=interval_seconds)
+
+
+@router.post("/stream/stop", response_model=StreamStatus)
+def stop_stream() -> StreamStatus:
+    """Stop the continuous generator (no-op if not running)."""
+    return streamer.stop()
 
 
 @router.post("", response_model=Transaction, status_code=201)

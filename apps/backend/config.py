@@ -4,6 +4,7 @@ import logging
 import os
 from urllib.parse import urlparse
 
+from pydantic import Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -49,9 +50,19 @@ class Settings(BaseSettings):
     )
 
     DATABASE_URL: str | None = None
+
+    # Default delay (seconds) between transactions written by the Scenarios
+    # page's "continuous transactions" generator (POST /transactions/stream/start).
+    TX_INTERVAL_SECONDS: float = Field(default=0.5, ge=0.1, le=60)
+
     KAFKA_BOOTSTRAP_SERVERS: str | None = None
     KAFKA_API_KEY: str | None = None
     KAFKA_API_SECRET: str | None = None
+    # Not read by the backend itself: the Kafka cluster display name and REST
+    # endpoint are consumed by dbt (profiles/schema) and IaC/local/*.sh. They are
+    # declared so every key in .env is documented here.
+    KAFKA_CLUSTER_NAME: str | None = None
+    KAFKA_REST_ENDPOINT: str | None = None
     SCHEMA_REGISTRY_URL: str | None = None
     SCHEMA_REGISTRY_API_KEY: str | None = None
     SCHEMA_REGISTRY_API_SECRET: str | None = None
@@ -93,6 +104,8 @@ class Settings(BaseSettings):
     FLINK_API_SECRET: str | None = None
     FLINK_ORG_ID: str | None = None
     FLINK_ENV_ID: str | None = None
+    # Confluent environment id (same value as FLINK_ENV_ID); used by dbt.
+    ENVIRONMENT_ID: str | None = None
     FLINK_COMPUTE_POOL_ID: str | None = None
     # Second compute pool backing the crm data product (c360 uses
     # FLINK_COMPUTE_POOL_ID). dbt routes crm models here and the Cost API sums
@@ -160,6 +173,7 @@ class Settings(BaseSettings):
             "DATABASE_URL": _mask_dsn(self.DATABASE_URL),
             "KAFKA_BOOTSTRAP_SERVERS": self.KAFKA_BOOTSTRAP_SERVERS or "None",
             "SCHEMA_REGISTRY_URL": self.SCHEMA_REGISTRY_URL or "None",
+            "TX_INTERVAL_SECONDS": str(self.TX_INTERVAL_SECONDS),
             "CHAT_PRODUCE_CONVERSATIONS": self.CHAT_PRODUCE_CONVERSATIONS,
             "CHAT_LLM": (f"{self.LLM_MODEL} @ {self.LLM_BASE_URL}" if (self.LLM_BASE_URL and self.LLM_MODEL) else "None"),
             "CHAT_RTCE_MCP": ("derived" if self.rtce_mcp_url() else "None"),

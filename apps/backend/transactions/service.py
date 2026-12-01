@@ -18,12 +18,13 @@ __all__ = ["NoEligibleAccountsError"]
 
 
 def generate(
-    customer_id: UUID | None = None, count: int | None = None
+    customer_id: UUID | None = None, count: int | None = None, live: bool = False
 ) -> list[Transaction]:
     """Create a batch of back-dated transactions on existing cards and accounts.
 
     With *customer_id*, only that customer's accounts (and their cards) are used.
-    *count* defaults to the generator's ``DEFAULT_COUNT``.
+    *count* defaults to the generator's ``DEFAULT_COUNT``. With *live*, the
+    transactions are timestamped now rather than back-dated.
 
     Raises :class:`NoEligibleAccountsError` when no account can be used.
     """
@@ -34,7 +35,7 @@ def generate(
         account_ids = {a.account_id for a in accounts}
         cards = [c for c in cards if c.account_id in account_ids]
     kwargs = {} if count is None else {"count": count}
-    txns = generator.generate(accounts, cards, **kwargs)
+    txns = generator.generate(accounts, cards, live=live, **kwargs)
     db_sink.create_many(txns)
     return txns
 

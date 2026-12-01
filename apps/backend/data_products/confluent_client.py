@@ -586,6 +586,11 @@ class ConfluentClient:
             logger.info("ConfluentClient: Cloud credentials incomplete; skipping cost lookup")
             return {}
 
+        # The Cost API rejects start_date >= end_date with a 400 ("start date must
+        # be before end date"), which is what "month to date" yields on the 1st.
+        if end_date <= start_date:
+            end_date = start_date + timedelta(days=1)
+
         totals: dict[str, float] = {}
         url: str | None = _COST_API_URL
         params: dict | None = {
