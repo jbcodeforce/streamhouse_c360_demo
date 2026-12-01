@@ -14,6 +14,7 @@ models:
   - name: customer_id
     data_type: string
     description: Primary key — unique customer identifier.
+    data_tests: [unique, not_null]
     constraints:
       - type: not_null
       - type: primary_key

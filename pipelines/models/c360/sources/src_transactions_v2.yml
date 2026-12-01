@@ -13,6 +13,7 @@ models:
   - name: transaction_id
     data_type: varchar(2147483647)
     description: Unique transaction identifier from the source system.
+    data_tests: [not_null]
     constraints:
       - type: not_null
       - type: primary_key

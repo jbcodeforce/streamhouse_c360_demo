@@ -9,6 +9,7 @@ models:
   - name: country
     data_type: string
     description: ISO country code (defaults to 'US' for missing values).
+    data_tests: [unique, not_null]
     constraints:
       - type: not_null
       - type: primary_key

@@ -10,6 +10,7 @@ models:
   - name: customer_segment
     data_type: string
     description: Business segment (defaults to 'PRIVATE' for missing values).
+    data_tests: [unique, not_null]
     constraints:
       - type: not_null
       - type: primary_key

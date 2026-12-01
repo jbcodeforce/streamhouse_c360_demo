@@ -15,6 +15,7 @@ nav:
     - CC Console: sre_ccloud.md
     - Flink deploy: flink_deployment.md
     - Confluent Platform: cp_sh.md
+    - Monitoring: monitoring.md
   - Demo Script: demo_script.md
   - Cleaning: cleanup.md
  

@@ -236,6 +236,26 @@ dbt can select the models to deploy by tag, folder or dependency tree. Run the c
 
 After editing a query, run `dbt run --full-refresh` on the model to redeploy it. This is required for the CEP models (`fct_merchant_streak`, `fct_fraud_probe`, `fct_smb_spike`).
 
+## Test the pipeline
+
+The tests run against the deployed, populated tables on Confluent Cloud. Each test is a Flink SQL query submitted by dbt-confluent. Run them from the `pipelines` folder, with the same environment variables as for `dbt run`:
+
+```sh
+uv run dbt test                            # all tests
+uv run dbt test --select test_type:singular    # the SQL tests in pipelines/tests/
+uv run dbt test --select test_type:generic     # the data_tests declared in the model .yml files
+uv run dbt test --select assert_fct_crm_summary_reconciles
+```
+
+* **Generic tests** (`data_tests` in the model `.yml` files): `not_null` on every primary key, plus `unique` on all of them except `src_transactions`, `src_transactions_v2` and `src_accounts`. Those three are changelog streams with no upsert, so a key legitimately appears more than once (duplicate CDC events).
+* **Singular tests** ([`pipelines/tests/`](https://github.com/jbcodeforce/streamhouse_c360_demo/tree/main/pipelines/tests)): each file returns the failing rows, so zero rows means the test passes.
+    * Source filters: no `CANCELLED` transactions, no `SUSPENDED` accounts, no cards without an account, no NULL merchant state/zip.
+    * Reconciliation: `fct_crm_by_*` and `fct_crm_summary` totals equal their upstream `dim_customers` / `fct_c360_profile` (strict equality, so run them once the pipeline has caught up).
+    * `fct_hourly_tx_metrics`: valid 1-hour windows and a unique composite key.
+    * CEP outputs (`fct_fraud_probe`, `fct_smb_spike`, `fct_merchant_streak`): every match respects the pattern thresholds. They pass on an empty table.
+
+Each test takes about 10 seconds, because it submits a Flink statement.
+
 ## Undeploy
 
 dbt does not support undeploying. The [flink-tools-for-agents](https://github.com/jbcodeforce/flink-tools-for-agents/tree/main/tools/flink) project provides tools that use a manifest of the existing statements to deploy, undeploy and drop tables. This repository has one in [`pipelines/models/deploy_manifest.json`](https://github.com/jbcodeforce/streamhouse_c360_demo/blob/main/pipelines/models/deploy_manifest.json). It defines:

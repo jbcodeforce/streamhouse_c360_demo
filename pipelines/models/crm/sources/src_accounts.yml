@@ -12,6 +12,7 @@ models:
   - name: account_id
     data_type: varchar(2147483647)
     description: Primary key — unique account identifier.
+    data_tests: [not_null]
     constraints:
       - type: not_null
       - type: primary_key

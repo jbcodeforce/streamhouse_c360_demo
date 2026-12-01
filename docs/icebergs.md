@@ -9,8 +9,8 @@ Validate Catalogs are synchronized. The following image is the table list from A
     `lkc-dn690o` is the databae name which maps to the Kafka Cluster id.
 
 1. Query the tables in Athena
-    ![](./images/iceberg_enriched_tx.png)
+    ![](./images/icebergs/iceberg_enriched_tx.png)
 
     and the aggregation
 
-    ![](./images/iceberg-tx-metrics.png)
+    ![](./images/icebergs/iceberg-tx-metrics.png)

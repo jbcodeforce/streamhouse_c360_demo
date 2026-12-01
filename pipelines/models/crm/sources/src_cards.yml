@@ -12,6 +12,7 @@ models:
   - name: card_id
     data_type: string
     description: Primary key — unique card identifier.
+    data_tests: [unique, not_null]
     constraints:
       - type: not_null
       - type: primary_key

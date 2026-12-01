@@ -80,6 +80,15 @@ hide:
 
     Monthly cost by Flink pipeline, from the Confluent REST API. [Explore](#billing-aggregation)
 
+
+
+    Live dashboard for the Streamhouse resource with Prometheus and Grafana.  
+
+-   ![](./images/monitoring/grafana_dashboard.png){ loading=lazy }
+    
+    **Prometheus & Grafana Monitoring**
+    
+    [Explore](./monitoring.md)
 </div>
 
 

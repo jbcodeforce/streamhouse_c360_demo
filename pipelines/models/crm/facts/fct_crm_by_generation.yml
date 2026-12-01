@@ -10,6 +10,7 @@ models:
     data_type: string
     description: Generational cohort (defaults to 'Millennial' for missing
       values).
+    data_tests: [unique, not_null]
     constraints:
       - type: not_null
       - type: primary_key

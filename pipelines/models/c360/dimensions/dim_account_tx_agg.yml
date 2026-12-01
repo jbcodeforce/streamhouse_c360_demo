@@ -14,6 +14,7 @@ models:
   - name: account_id
     data_type: varchar(2147483647)
     description: Primary key — the checking account identifier.
+    data_tests: [unique, not_null]
     constraints:
       - type: not_null
       - type: primary_key

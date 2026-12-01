@@ -10,6 +10,7 @@ models:
   - name: qscope
     data_type: string
     description: Query scope — always 'ALL' for this aggregate row.
+    data_tests: [unique, not_null]
     constraints:
       - type: not_null
       - type: primary_key

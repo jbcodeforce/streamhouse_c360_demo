@@ -9,6 +9,7 @@ models:
   - name: gender
     data_type: string
     description: Customer gender (defaults to 'M' for missing values).
+    data_tests: [unique, not_null]
     constraints:
       - type: not_null
       - type: primary_key
