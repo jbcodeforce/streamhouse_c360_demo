@@ -1,6 +1,10 @@
 # ------------------------------------------------------
 # Environment
 # ------------------------------------------------------
+output "organization_id" {
+  value = var.organization_id
+}
+
 output "environment_id" {
   value = confluent_environment.env.id
 }

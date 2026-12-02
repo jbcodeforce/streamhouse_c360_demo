@@ -6,6 +6,7 @@
 cc_sa_env_mgr="sa-REPLACE"
 prefix="jtbd1"
 cost_api_principal_id =
+organization_id=
 
 # ── Cloud / region (Kafka cluster + Flink compute pool) ─────────────────────────
 cloud_provider="AWS"

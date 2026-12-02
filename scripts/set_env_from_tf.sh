@@ -37,6 +37,7 @@ if [[ ! -d "${CCLOUD_DIR}" ]]; then
 fi
 
 # ── Extract Confluent Cloud outputs ──────────────────────────────────────────
+export ORGANIZATION_ID=$(terraform -chdir="${CCLOUD_DIR}" output -raw organization_id 2>/dev/null || true)
 export ENVIRONMENT_ID=$(terraform -chdir="${CCLOUD_DIR}" output -raw environment_id 2>/dev/null || true)
 export FLINK_ENV_ID="${ENVIRONMENT_ID}"
 export CC_REGION=$(terraform -chdir="${CCLOUD_DIR}" output -raw cc_region 2>/dev/null || true)

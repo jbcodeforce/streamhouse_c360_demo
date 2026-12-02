@@ -18,11 +18,18 @@ There are different cleaning operations to perform depending on the need.
 * Stop all statements with dropping tables (need [the flink-tools-for-agents repo](https://github.com/jbcodeforce/flink-tools-for-agents)) to access some extra tools.
     ```sh
     git clone https://github.com/jbcodeforce/flink-tools-for-agents
+    # Be sure to have env variables set in the Terminal session to access confluent cloud, if not do the following
+    source ./scripts/set_env_from_tf.sh 
     cd ../flink-tools-for-agents/
+
     uv run flink-sql-deploy --sql-dir ../streamhouse_c360_demo/pipelines/models undeploy --group crm_pipeline
+    ```
 
+    ```sh
     uv run flink-sql-deploy --sql-dir ../streamhouse_c360_demo/pipelines/models undeploy --group fraud_pipeline
+    ```
 
+    ```sh
     uv run flink-sql-deploy --sql-dir ../streamhouse_c360_demo/pipelines/models undeploy --group c360_pipeline
     ```
 
@@ -34,9 +41,13 @@ Because Flink statements that manage materialized tables are hidden, we need to 
 
 ```sh
 uv run flink-sql-deploy --sql-dir ../streamhouse_c360_demo/pipelines/models drop_tables --group crm
-
+```
+    
+```sh
 uv run flink-sql-deploy --sql-dir ../streamhouse_c360_demo/pipelines/models drop_tables --group c360
-
+```
+    
+```sh
 uv run flink-sql-deploy --sql-dir ../streamhouse_c360_demo/pipelines/models drop_tables --group fraud
 ```
 
@@ -48,7 +59,9 @@ The manifest also includes group definition for external topics.
 
 ```sh
 uv run flink-sql-deploy --sql-dir ../streamhouse_c360_demo/pipelines/models drop_tables --group cdc
+```
 
+```sh
 uv run flink-sql-deploy --sql-dir ../streamhouse_c360_demo/pipelines/models drop_tables --group connect
 ```
 
@@ -62,7 +75,7 @@ uv run flink-sql-deploy --sql-dir ../streamhouse_c360_demo/pipelines/models drop
 * Stop postgresql local server
     ```sh
     cd IaC/local
-    ./pg_local_server.sh --stop
+    ./start_pg_local_server.sh --purge
     ```
 * Debezium connector reset
     ```sh
@@ -84,17 +97,22 @@ uv run flink-sql-deploy --sql-dir ../streamhouse_c360_demo/pipelines/models drop
     ```
 
 ## Confluent Cloud resource teardown
+Destroy the Terraform modules in the reverse order of their creation. 
 
 * If you used managed Kafka connectors
     ```sh
-    cd IaC/connector
-    terraform destroy
+    ./scripts/tf_connector.sh destroy
     ```
+
 
 * Remove Global API keys and service account for real-context engine
     ```sh
-    cd IaC/rtce
-    terraform destroy
+    ./scripts/tf_aws.sh destroy
+    ```
+
+* [Optional] Remove the app host (needs AWS credentials):
+    ```sh
+    ./scripts/tf_ec2.sh destroy
     ```
 
 * Remove compute pools, kafka cluster...
@@ -102,4 +120,5 @@ uv run flink-sql-deploy --sql-dir ../streamhouse_c360_demo/pipelines/models drop
     cd IaC/ccloud
     terraform destroy
     ```
+
 

@@ -6,14 +6,13 @@ nav:
   - Introduction: index.md
   - Design: 
     - WebAPP: web_app_design.md
-    - Flink DSP: build_flink_dsp.md
+    - Flink: build_flink_dsp.md
     - Fit for purpose: fit_for_purpose.md
   - Deployments:
     - AWS RDS: sre_aws.md
     - Local CDC: local_cdc.md
     - Confluent Cloud: sre_ccloud_tf.md
     - CC Console: sre_ccloud.md
-    - Flink deploy: flink_deployment.md
     - Confluent Platform: cp_sh.md
     - Monitoring: monitoring.md
   - Demo Script: demo_script.md

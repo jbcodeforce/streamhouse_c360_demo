@@ -1,6 +1,16 @@
 # Monitoring
 
-[Confluent metrics](https://docs.confluent.io/cloud/current/monitoring/metrics-api.html) are exposed via REST API and can be pulled by Prometheus scrapper.
+Confluent cloud console offers user interface for compute pool and statement metrics:
+
+* Compute pool metrics
+    ![](./images/monitoring/computepool_metrics.png)
+
+* Statement level metrics
+    ![](./images/monitoring/statement_metrics.png)
+
+It is possible to enable Prometheus scrapping and build Grafana Dashboard. [See this folder](https://github.com/jbcodeforce/streamhouse_c360_demo/tree/main/IaC/local/monitoring) and the [scripts to start containers for grafana and prometheus](https://github.com/jbcodeforce/streamhouse_c360_demo/blob/main/IaC/local/monitoring/start_monitoring.sh)
+
+The [Confluent metrics](https://docs.confluent.io/cloud/current/monitoring/metrics-api.html) are exposed via REST API and can be pulled by Prometheus scrapper.
 
 The demonstration components are:
 

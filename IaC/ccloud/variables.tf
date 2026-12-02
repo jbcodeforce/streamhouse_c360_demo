@@ -30,6 +30,11 @@ variable "aws_region_primary" {
   default     = "us-west-2"
 }
 
+variable "organization_id" {
+  type        = string
+  description = "Confluent Cloud Organization ID"
+}
+
 variable "prefix" {
   type        = string
   default     = "j9r-jtbd1"
