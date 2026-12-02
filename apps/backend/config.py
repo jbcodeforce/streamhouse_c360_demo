@@ -139,6 +139,12 @@ class Settings(BaseSettings):
     CONFLUENT_GLOBAL_KEY: str | None = None
     CONFLUENT_GLOBAL_SECRET: str | None = None
 
+    # Analytics "resources" row (GET /analytics/resources). Kafka Connect REST
+    # endpoint of the local Debezium worker (IaC/local/start_debezium.sh), and the
+    # comma-separated list of tables registered with RTCE (IaC/rtce/rtce.tf).
+    DEBEZIUM_CONNECT_URL: str = "http://localhost:8083"
+    RTCE_TABLES: str = "fct_c360_profile,fct_crm_summary,fct_hourly_tx_metrics"
+
     def rtce_mcp_url(self) -> str | None:
         """Full RTCE context-engine MCP server URL, derived from the Confluent
         coordinates. Returns None when any piece is missing.

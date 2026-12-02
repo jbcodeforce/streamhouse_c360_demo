@@ -59,3 +59,16 @@ export interface CustomerProfile {
   txn_count: number
   txn_total: number
 }
+
+export interface ResourceStage {
+  stage: 'capture' | 'transport' | 'transform' | 'serve'
+  title: string
+  count: number | null
+  noun: string
+  detail: string
+  available: boolean
+}
+
+export interface DemoResources {
+  stages: ResourceStage[]
+}

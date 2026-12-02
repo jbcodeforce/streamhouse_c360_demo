@@ -4,10 +4,19 @@ from __future__ import annotations
 
 from fastapi import APIRouter, HTTPException, Query
 
-from analytics import service
+from analytics import resources, service
 from analytics.models import DataAnalytics, CustomerProfile
 
 router = APIRouter(prefix="/analytics", tags=["analytics"])
+
+
+@router.get("/resources", response_model=resources.DemoResources, status_code=200)
+def get_resources() -> resources.DemoResources:
+    """Current Capture / Transport / Transform / Serve resources of the demonstration.
+
+    Always 200: a stage that cannot be probed is reported with ``available=False``.
+    """
+    return resources.get_resources()
 
 
 @router.get("/c360-profile", response_model=DataAnalytics, status_code=200)

@@ -1,6 +1,7 @@
 import { render, screen } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { describe, expect, it } from 'vitest'
+import { GRAFANA_URL } from '../config'
 import Sidebar from './Sidebar'
 
 describe('Sidebar', () => {
@@ -55,5 +56,17 @@ describe('Sidebar', () => {
     )
     expect(screen.getByRole('link', { name: /scenarios/i })).toHaveAttribute('href', '/scenarios')
     expect(screen.queryByRole('link', { name: /cep patterns/i })).toBeNull()
+  })
+
+  it('renders a Grafana Dashboard link opening the monitoring URL in a new tab', () => {
+    render(
+      <MemoryRouter>
+        <Sidebar />
+      </MemoryRouter>,
+    )
+    const link = screen.getByRole('link', { name: /grafana dashboard/i })
+    expect(link).toHaveAttribute('href', GRAFANA_URL)
+    expect(link).toHaveAttribute('target', '_blank')
+    expect(link).toHaveAttribute('rel', expect.stringContaining('noopener'))
   })
 })

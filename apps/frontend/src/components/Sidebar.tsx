@@ -1,5 +1,6 @@
-import { Home, Users, ArrowLeftRight, Workflow, BarChart3, BookOpen, Bot, Zap } from 'lucide-react'
+import { Home, Users, ArrowLeftRight, Workflow, BarChart3, BookOpen, Bot, Zap, Activity } from 'lucide-react'
 import { NavLink } from 'react-router-dom'
+import { GRAFANA_URL } from '../config'
 
 // lucide-react dropped brand icons (no `Github` export as of v1.x), so use the official mark inline.
 function GithubIcon({ size = 18 }: { size?: number }) {
@@ -43,6 +44,15 @@ export default function Sidebar() {
         ))}
       </nav>
       <div className="sidebar__footer">
+        <a
+          href={GRAFANA_URL}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="sidebar__link sidebar__link--footer"
+        >
+          <Activity size={18} />
+          <span>Grafana Dashboard</span>
+        </a>
         <a
           href="https://github.com/jbcodeforce/streamhouse_c360_demo/blob/main/docs/demo_script.md"
           target="_blank"

@@ -1,7 +1,7 @@
 # Web App and Backend Design
 
 !!! info "Version"
-    **Last updated:** 2026-11-24
+    **Last updated:** 2026-12-02
 
 This note presents the backend design and implementation, as well as other tools to support the demonstration. It covers code maintenance and explains some integrations with Confluent Cloud Streamhouse capabilities.
 
@@ -16,8 +16,13 @@ This note presents the backend design and implementation, as well as other tools
 * [x] TDD for backend and frontend
 * [x] Run snapshot queries from UI to backend to Confluent cloud on top of fact tables
 * [x] Execute lightning query from a backend and display result to Frontend
-* [x] Chat interface to demonstrate querying business data using Real-time context engine. 
-* [x] Persist chat conversation into Kafka topics
+* [x] Chat interface to demonstrate querying business data using Real-time context engine.
+* [x] Persist chat conversation into Kafka topics (opt-in with `CHAT_PRODUCE_CONVERSATIONS`)
+* [x] Generate transaction traffic from the UI: batch of random transactions, per-customer batch, or a continuous stream
+* [x] Trigger Flink complex event processing (CEP) scenarios from the UI
+* [x] Data product lineage graph with live statement status, metrics and month-to-date Flink cost
+* [x] Streamhouse resources row (Capture, Transport, Transform, Serve) at the top of the Analytics page
+* [x] Link to the local Grafana monitoring dashboard from the left navigation
 
 ## Design
 
@@ -35,11 +40,29 @@ The backend is organized in different layers to facilitate testing and enforce a
 
 The frontend (`apps/frontend`, React 19 + Vite + React Router) never calls `fetch` directly from a page. It is layered so the HTTP concern lives in one place:
 
-* `src/config.ts` — resolves the backend base URL once: `VITE_API_BASE_URL ?? http://localhost:8000/api/v1`.
+* `src/config.ts` — resolves the environment-driven URLs once: `API_BASE_URL` (`VITE_API_BASE_URL ?? http://localhost:8000/api/v1`) and `GRAFANA_URL` (`VITE_GRAFANA_URL ?? http://localhost:3002`).
 * `src/api/client.ts` — a thin `request<T>()` wrapper around `fetch` that sets JSON headers, unwraps `204 No Content`, and turns non-2xx responses into a typed `ApiError` (reading FastAPI's `{ "detail": ... }` body).
 * `src/api/{customers,accounts,transactions,cards,analytics,dataProducts,chat,scenarios}.ts` — one module per domain, exposing typed CRUD functions (`listAccounts`, `getAccount`, `createAccount`, …) that map 1:1 to the REST endpoints.
 * `src/types/*` — TypeScript interfaces mirroring the backend Pydantic models, so the request/response contract is checked at compile time.
 * `src/pages/*` and `src/components/*` — views call only the `api/` functions; they never know the base URL or status-code handling.
+
+#### Pages and navigation
+
+Routes are declared in `src/App.tsx` under a shared `AppLayout` (header + `Sidebar`):
+
+| Route | Page | Purpose |
+|---|---|---|
+| `/` | `HomePage` | Demonstration overview: Capture / Transport / Transform / Serve & Govern |
+| `/customers`, `/customers/new`, `/customers/:id[/edit]` | `CustomersPage`, `CustomerFormPage`, `CustomerDetailPage` | Customer CRUD |
+| `/accounts/new`, `/accounts/:id[/edit]`, `/customers/:customerId/account` | `AccountFormPage`, `AccountDetailPage` | Account CRUD, and cards defined within an account |
+| `/transactions`, `/transactions/new`, `/transactions/:id` | `TransactionsPage`, `TransactionFormPage`, `TransactionDetailPage` | Transaction create / read |
+| `/transactions/generated` | `GeneratedTransactionsPage` | Result of a batch generated from the Scenarios page |
+| `/data-products`, `/data-products/:id` | `DataProductsPage`, `StatementGraphPage` | Data product list and Flink statement lineage graph |
+| `/analytics` | `AnalyticsPage` | Resources row, snapshot/Lightning customer lookups, CRM dashboard |
+| `/scenarios` (`/cep` redirects here) | `ScenariosPage` | Transaction generation and CEP scenarios |
+| `/chat` | `ChatPage` | Assistant using the Real-Time Context Engine |
+
+The `Sidebar` lists Home, Customers, Transactions, Data Products, Analytics, Scenarios and Assistant. Its footer holds external links: **Grafana Dashboard** (`GRAFANA_URL`, opens in a new tab; it only answers while the local monitoring stack runs, see [Monitoring](monitoring.md)), **Demonstration Script** and **GitHub Repo**.
 
 On the backend side, `main.py` mounts every domain router under `/api/v1` and enables CORS for the Vite dev origin (`http://localhost:5173`). The browser's
 `VITE_API_BASE_URL` and the backend's CORS allow-list are the two ends of the same contract.
@@ -61,7 +84,7 @@ Cross-cutting modules keep the slices DRY:
 * `db.py` — one lazily-created connection pool, a `cursor()` context manager (commit/rollback/return-to-pool), and reusable `init_schema` / `seed_if_empty`
   / CDC-publication helpers. Each `db_sink` supplies only its own DDL and mapping; the connection and transaction mechanics are written once here.
 * `bootstrap.py` — on startup (`main.py` lifespan), creates all tables + the `c360_cdc_publication`, then seeds **customers → accounts → cards → transactions** in FK order, each table only if empty (idempotent).
-* `config.py` — environment-derived `Settings` (`DATABASE_URL`, Kafka/SR credentials, topic names).
+* `config.py` — environment-derived `Settings` (`DATABASE_URL`, Kafka/SR credentials, topic names, Flink / Lightning coordinates, plus `DEBEZIUM_CONNECT_URL` and `RTCE_TABLES` used by the resources row). `.env.example` documents every key.
 
 **Who owns Kafka.** Debezium (local container or the managed connector on RDS) is the only producer of the `cdc.public.*` topics; the backend has no Kafka producer for these entities.
 
@@ -73,6 +96,16 @@ A new domain is added by copying the slice, registering its router in `main.py`,
 * Start the database server
     ```sh
     ./IaC/local/start_local_pg_server.sh --seed
+    ```
+
+* Start Debezium to publish the change events to Confluent Cloud (see [local CDC](local_cdc.md))
+    ```sh
+    ./IaC/local/start_debezium.sh
+    ```
+
+* Optionally start Prometheus and Grafana (the sidebar link points to `http://localhost:3002`, see [Monitoring](monitoring.md))
+    ```sh
+    ./IaC/local/monitoring/start_monitoring.sh
     ```
 
 * Start the backend
@@ -187,7 +220,30 @@ The database has four tables. The seeding order respects foreign-key dependencie
 
 To query customer profiles directly from Kafka, there are multiple capabilities available. Using SQL as an interface and the Streamhouse architecture, it is possible to leverage a Flink snapshot query via the Confluent Cloud REST API for Flink statements, or use the Confluent Lightning Query via the Real-Time Context Engine.
 
-### Analytics Dashboard — CRM Data Products
+### Analytics Page
+
+The Analytics page (`/analytics`) stacks four blocks, top to bottom:
+
+1. the **resources row** (below),
+2. the *Customer lookup via Flink snapshot query* widget,
+3. the **CRM dashboard** (`fct_c360_profile` & CRM summary) with KPI tiles and distribution charts,
+4. the *Customer lookup via RTCE* widget (Lightning Query).
+
+#### Streamhouse resources row
+
+The row at the top presents the current resources of the demonstration as four cards joined by arrows (Capture → Transport → Transform → Serve), one per stage of the Streamhouse pipeline:
+
+| Card | Headline | Source (probed by the backend) |
+|---|---|---|
+| **Capture** | `N source connectors` — how many are `RUNNING` | Kafka Connect REST of the Debezium worker (`DEBEZIUM_CONNECT_URL`, default `http://localhost:8083`): `GET /connectors?expand=status` |
+| **Transport** | `N Kafka topics` — raw CDC vs derived split | Kafka REST v3 (`KAFKA_REST_ENDPOINT`, or derived from `KAFKA_BOOTSTRAP_SERVERS` on port 443) with the Kafka API key. Internal topics (`_*`, `my_connect_*`) are not counted |
+| **Transform** | `N Flink statements` — how many are running | The Data Products status providers, de-duplicated by node id across data products |
+| **Serve** | `N Lightning tables` — table names | The `RTCE_TABLES` list (default `fct_c360_profile,fct_crm_summary,fct_hourly_tx_metrics`), reported once the Lightning Global key is configured |
+
+* Backend: `GET /api/v1/analytics/resources` ([api/analytics_resource.py](https://github.com/jbcodeforce/streamhouse_c360_demo/blob/main/apps/backend/api/analytics_resource.py)) calls `analytics/resources.py`, which probes the four stages concurrently. The endpoint always answers `200` with four cards in pipeline order; a stage that cannot be probed (service down, missing credentials) is returned with `available=false`, a `null` count and an explanatory `detail`, so one broken stage never blanks the row.
+* Frontend: `components/ResourcesRow.tsx` renders the cards from `getResources()` in `api/analytics.ts`. An unavailable card shows `— <noun>` and its reason. If the request itself fails, the row is hidden instead of showing an error.
+
+#### CRM Data Products
 
 The C360 analytics dashboard (KPI tiles and distribution charts) does not pull every customer row and aggregate in the backend. The aggregates are materialized in Flink as a dedicated **CRM analytic data product** — five small tables built from `fct_c360_profile`:
 
@@ -199,7 +255,7 @@ The C360 analytics dashboard (KPI tiles and distribution charts) does not pull e
 | `fct_crm_by_gender` | per gender | gender counts |
 | `fct_crm_by_country` | per country | country counts (top-8 + "Other") |
 
-In live mode the backend (`analytics/crm_provider.py`) runs five trivial `SELECT *` **snapshot queries** — one per table — concurrently through the `confluent-sql` DB-API driver, 
+In live mode the backend (`analytics/providers.py`) runs five trivial `SELECT *` **snapshot queries** — one per table — concurrently through the `confluent-sql` DB-API driver,
 
 ![](./diagrams/snapshot_q_crm.drawio.png)
 
@@ -213,6 +269,7 @@ and `analytics/crm_aggregate.py` folds the pre-aggregated rows into the dashboar
   * [analytics/service.py](https://github.com/jbcodeforce/streamhouse_c360_demo/blob/main/apps/backend/analytics/service.py)
   * [analytics/providers.py](https://github.com/jbcodeforce/streamhouse_c360_demo/blob/main/apps/backend/analytics/providers.py)
   * [analytics/crm_aggregate.py](https://github.com/jbcodeforce/streamhouse_c360_demo/blob/main/apps/backend/analytics/crm_aggregate.py) to build aggregates for dashboard
+  * [analytics/resources.py](https://github.com/jbcodeforce/streamhouse_c360_demo/blob/main/apps/backend/analytics/resources.py) to build the resources row
 
 ### Snapshot Query
 
@@ -252,7 +309,7 @@ In a developer-centric demonstration, we would use a tool like Claude Code, Code
     return await service.get_reply(request)
   ```
 
-* The [service](https://github.com/jbcodeforce/streamhouse_c360_demo/blob/main/apps/backend/chat/service.py) manages the support to `stub` mode to return canned text or `live` mode to run the Agno agent against the local LLM + RTCE context-engine MCP server. 
+* The [service](https://github.com/jbcodeforce/streamhouse_c360_demo/blob/main/apps/backend/chat/service.py) runs the Agno agent against the local LLM + RTCE context-engine MCP server. It never raises: when the LLM / RTCE configuration is incomplete, or the agent fails, it returns a friendly reply with `source_mode="error"` (otherwise `"live"`). `GET /chat/welcome` serves the empty-state greeting (`CHAT_FIRST_PROMPT`) and `POST /chat/reset` closes a session.
 * [Agno agent](https://github.com/jbcodeforce/streamhouse_c360_demo/blob/main/apps/backend/chat/agent.py) wires a local OpenAI-compatible LLM (an MLX server) to the Confluent Real-Time Context Engine context-engine MCP server. 
   ```python
     model, server_params = _build_model_and_params()
@@ -274,16 +331,18 @@ Here is component view of the integration:
 
 ![](./diagrams/app/chat_rtce.drawio.png)
 
+When `CHAT_PRODUCE_CONVERSATIONS=true` (off by default so a laptop without a broker never attempts a connection), each successful turn is also emitted by `chat/conversation_producer.py` to the `agent_conversations` topic as two linked Avro events (request + response) for downstream Flink intent analysis. The producer is best-effort: a Kafka failure never breaks the reply.
+
 ### Get Data Product Lineage and Metrics
 
 The last part of the demonstration is to present a Flink-focused lineage with a data product view.
 
-* The frontend uses a [DataProductsPage](https://github.com/jbcodeforce/streamhouse_c360_demo/blob/main/apps/frontend/src/pages/DataProductsPage.tsx) and [StatementGraphPage](https://github.com/jbcodeforce/streamhouse_c360_demo/blob/main/apps/frontend/src/pages/StatementGraphPage.tsx)
+* The frontend uses a [DataProductsPage](https://github.com/jbcodeforce/streamhouse_c360_demo/blob/main/apps/frontend/src/pages/DataProductsPage.tsx) and [StatementGraphPage](https://github.com/jbcodeforce/streamhouse_c360_demo/blob/main/apps/frontend/src/pages/StatementGraphPage.tsx). The graph polls statement status every 5 seconds (`GET /data-products/{id}/status`, with a `running / total` rollup), loads per-node metrics on drill-down, and shows a month-to-date Flink cost banner (`GET /data-products/{id}/cost`, polled every 5 minutes because billing data lags by about a day).
 
 ![](./images/app/statement_graph.png)
 
 * The backend exposes a REST resource in [api/data_product_resource.py](https://github.com/jbcodeforce/streamhouse_c360_demo/blob/main/apps/backend/api/data_product_resource.py) backed by `data_products/service.py`, `data_products/providers.py`, and `data_products/confluent_client.py`, following the same vertical-slice pattern.
-* The list of data products comes from JSON descriptor files in `data_products/descriptors/`; each graph is a static definition built from the dbt pipelines.
+* The list of data products comes from JSON descriptor files in `data_products/descriptors/` (currently `c360`, `crm` and `fraud`); each graph is a static definition built from the dbt pipelines.
 * To build those JSON manifests there is a tool, [build_descriptors](https://github.com/jbcodeforce/streamhouse_c360_demo/blob/main/scripts/build_descriptors.py), which offers a CLI to read `dbt manifest.json` and create the expected files for the backend:
   ```sh
   cd pipelines
@@ -292,9 +351,19 @@ The last part of the demonstration is to present a Flink-focused lineage with a 
 
 * To get live metrics the backend calls the Confluent Cloud REST API via `data_products/confluent_client.py`; the metrics query differs depending on whether the `table_type` is `"streaming_table"` or `"materialized_table"`.
 
-### Complex Event Processing Scenarios
+### Scenarios: Transaction Generation and Complex Event Processing
 
-The backend has a dedicated **scenarios** domain (`scenarios/registry.py`, `scenarios/runner.py`, `scenarios/service.py`) that drives the CEP demonstration. It exposes pre-scripted transaction sequences via `api/scenario_resource.py`. The frontend [`CEPPage`](https://github.com/jbcodeforce/streamhouse_c360_demo/blob/main/apps/frontend/src/pages/CEPPage.tsx) lists all registered scenarios, lets the user select one, and triggers it; the backend injects the transactions into PostgreSQL so Debezium propagates them to Kafka where the Flink `MATCH_RECOGNIZE` queries fire.
+The frontend [`ScenariosPage`](https://github.com/jbcodeforce/streamhouse_c360_demo/blob/main/apps/frontend/src/pages/ScenariosPage.tsx) (`/scenarios`; the former `/cep` route redirects to it) has two sections. In both cases the rows are written to PostgreSQL and Debezium propagates them to Kafka.
+
+**Transaction generation** — backed by `transactions/generator.py` and `transactions/streamer.py`, exposed in `api/transaction_resource.py`:
+
+| Action | Endpoint | Behavior |
+|---|---|---|
+| Create 200 transactions | `POST /transactions/generate` | Random realistic back-dated transactions across all active accounts and cards; `count` (1 to 500) defaults to the generator's `DEFAULT_COUNT` of 200. The result opens `GeneratedTransactionsPage`. `409` when no active account exists |
+| Create transactions for Mr Carter | `POST /transactions/generate?customer_id=…&count=20` | Same, limited to one customer's accounts and cards |
+| Run continuous transactions | `POST /transactions/stream/start`, `POST /transactions/stream/stop`, `GET /transactions/stream` | One background stream per process; each tick writes a transaction timestamped now, every `interval_seconds` (default `TX_INTERVAL_SECONDS`, 0.1 to 60). The page polls the status every 2 seconds |
+
+**Complex event processing** — the **scenarios** domain (`scenarios/registry.py`, `scenarios/runner.py`, `scenarios/service.py`) drives the CEP demonstration. `api/scenario_resource.py` lists the pre-scripted transaction sequences (`GET /scenarios`) and runs one (`POST /scenarios/{id}/run`); the page lists the registered scenarios, lets the user select one and trigger it, so the Flink `MATCH_RECOGNIZE` queries fire.
 
 Three scenarios are currently registered:
 
@@ -318,9 +387,12 @@ Configured in `pyproject.toml` (`testpaths = ["tests"]`, `pythonpath = ["."]`). 
   * `test_*_inventory.py` / `test_*_seed.py` — CSV load, row↔model mapping, and idempotent seeding.
   * `test_*_api.py`, `test_cors.py` — router behavior via FastAPI `TestClient` (status codes, `404`/`409` mapping, CORS headers), with the DAO stubbed.
   * `test_scenarios_*.py` — scenario registry, runner logic, and service, all stubbed against the DB.
+  * `test_transactions_generate.py`, `test_transactions_stream.py` — random generation and the continuous streamer.
   * `test_chat_*.py` — agent, service, and conversation producer unit tests.
   * `test_data_products_*.py` — descriptor builder, descriptor parsing, and live-metric queries.
   * `test_crm_*.py` — CRM aggregate folding and snapshot provider.
+  * `test_analytics_*.py` — analytics API, service, by-id lookup and the Lightning client.
+  * `test_analytics_resources.py` — the resources row: each stage probe (Debezium, Kafka REST, Flink status, Lightning) with the HTTP boundary stubbed, including the unavailable paths.
 * **Postgres integration** — `test_*_postgres.py`. These require a live database and are **auto-skipped when `DATABASE_URL` is unset** (via the `skip_without_postgres` fixture / `requires_postgres` marker).
 
 Seed isolation: the session-scoped `isolate_seed_csvs` fixture copies the committed seed CSVs to a temp dir and points `*_CSV_PATH` at the copies, so tests never mutate the checked-in seed files.
@@ -339,7 +411,7 @@ Vitest with jsdom and React Testing Library; global setup in `src/test/setup.ts`
 * `src/api/*.test.ts` — the `request()` wrapper and each domain client, with `fetch` mocked: URL/method/body construction, `204` handling, and `ApiError`
   mapping from error bodies.
 * `src/pages/*.test.tsx`, `src/components/*.test.tsx` — page and component rendering, routing, form submission, and the confirm/delete flows, with the
-  `api/` modules mocked.
+  `api/` modules mocked. This includes the Analytics resources row (rendered stages, unavailable stage, hidden row on failure) and the sidebar links.
 
 ```sh
 cd apps/frontend

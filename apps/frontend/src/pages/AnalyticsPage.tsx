@@ -5,6 +5,7 @@ import { getC360Analytics, getCustomerProfile, searchCustomerProfilesRtce } from
 import { searchCustomersByName } from '../api/customers'
 import { formatCurrency, formatMs, nf } from '../lib/format'
 import CustomerLookup from '../components/CustomerLookup'
+import ResourcesRow from '../components/ResourcesRow'
 import type { DataAnalytics, CategoryCount, CategoryValue } from '../types/analytics'
 
 interface Bar {
@@ -98,6 +99,8 @@ export default function AnalyticsPage() {
           <RefreshCw size={14} /> Refresh
         </button>
       </div>
+
+      <ResourcesRow />
 
       <CustomerLookup
         title="Customer lookup via Flink snapshot query"

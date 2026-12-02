@@ -20,3 +20,4 @@ site/
 # Rendered Prometheus config (contains the Confluent Cloud API secret)
 IaC/local/monitoring/prometheus/prometheus.yml
 IaC/local/monitoring/grafana/.generated/
+.bob/plans/
