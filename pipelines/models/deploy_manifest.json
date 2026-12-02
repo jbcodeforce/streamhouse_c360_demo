@@ -3,8 +3,8 @@
   "groups": {
     "c360_pipeline": [
           {
-            "name": "dbt-streamhouse-src-transactions",
-            "file": "c360/sources/src_transactions.sql"
+            "name": "dbt-streamhouse-src-transactions2",
+            "file": "c360/sources/src_transactions_v2.sql"
           },
           {
             "name": "dbt-streamhouse-dim-account-tx-agg",
@@ -94,7 +94,7 @@
       { "table": "dim_transactions", "materialized": false},
       { "table": "dim_account_tx_agg", "materialized": true},
       { "table": "dim_tx_x_account", "materialized": true},
-      { "table": "src_transactions", "materialized": true},
+      { "table": "src_transactions_v2", "materialized": false},
       { "table": "fct_merchant_streak","materialized": false}
     ],
     "crm" : [ 

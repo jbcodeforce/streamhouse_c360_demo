@@ -3,9 +3,10 @@
 Pure logic (no DB / Kafka). About 90% of transactions are card transactions
 (``card_id`` set, no ``account_id``); the rest are direct transactions on a
 checking account (online bill payments / purchases and transfers between
-accounts). Timestamps start at ``now - 7 days`` and advance by 15 minutes per
-transaction, independent of how fast the batch is produced, so the data looks
-like a week of organic activity.
+accounts). Timestamps start at the caller-supplied ``start`` (the service passes
+the last generated timestamp + 5 s so event time never goes backwards; without
+it, ``now - 7 days``) and advance by 15 minutes per transaction, independent of
+how fast the batch is produced.
 """
 
 from __future__ import annotations
@@ -95,17 +96,18 @@ def generate(
     now: datetime | None = None,
     rng: random.Random | None = None,
     live: bool = False,
+    start: datetime | None = None,
 ) -> list[Transaction]:
     """Return *count* transactions, oldest first.
 
     ~70% go on an unexpired card of an eligible account (customer derived from
     the card's account); the rest go on an eligible checking account. With no
-    eligible card, every transaction is account-based. With *live*, the batch
-    starts at *now* instead of seven days back.
+    eligible card, every transaction is account-based. The batch starts at
+    *start* when given; otherwise at *now* (*live*) or seven days before *now*.
     """
     rng = rng or random.Random()
     now = now or datetime.now(tz=timezone.utc)
-    start = (now if live else now - START_OFFSET).replace(microsecond=0)
+    start = (start or (now if live else now - START_OFFSET)).replace(microsecond=0)
 
     eligible = {a.account_id: a for a in accounts if a.status == "ACTIVE" and a.closed_date is None}
     today = now.date() if isinstance(now, datetime) else date.today()

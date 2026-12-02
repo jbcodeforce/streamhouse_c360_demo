@@ -1,5 +1,5 @@
 from datetime import datetime, timezone
-from uuid import UUID
+from uuid import UUID, uuid4
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
@@ -40,6 +40,11 @@ class Transaction(TransactionCreate):
     model_config = ConfigDict(from_attributes=True)
     transaction_id: UUID
     created_at: datetime
+
+    @classmethod
+    def from_create(cls, data: TransactionCreate, created_at: datetime | None = None) -> "Transaction":
+        """Materialise *data* with a fresh ``transaction_id`` and ``created_at``."""
+        return cls(transaction_id=uuid4(), created_at=created_at or _now(), **data.model_dump())
 
 
 class StreamStatus(BaseModel):

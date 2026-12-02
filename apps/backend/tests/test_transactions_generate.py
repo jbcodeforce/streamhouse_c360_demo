@@ -157,6 +157,7 @@ def svc(monkeypatch):
     monkeypatch.setattr(service.accounts_service, "list_all", lambda: [acct])
     monkeypatch.setattr(service.cards_service, "list_all", lambda: [_card(acct)])
     monkeypatch.setattr(service.db_sink, "create_many", MagicMock(side_effect=lambda t: t))
+    monkeypatch.setattr(service.db_sink, "last_transacted_at", lambda: None)
     return service
 
 
@@ -175,6 +176,7 @@ def two_customers(monkeypatch):
     monkeypatch.setattr(service.accounts_service, "list_all", lambda: [carter, carter2, other])
     monkeypatch.setattr(service.cards_service, "list_all", lambda: cards)
     monkeypatch.setattr(service.db_sink, "create_many", MagicMock(side_effect=lambda t: t))
+    monkeypatch.setattr(service.db_sink, "last_transacted_at", lambda: None)
     return carter, carter2, other, cards
 
 
@@ -188,6 +190,22 @@ def test_generate_for_customer_only_uses_that_customers_accounts_and_cards(two_c
     own_cards = {c.card_id for c in cards if c.account_id in {carter.account_id, carter2.account_id}}
     assert {t.card_id for t in txns if t.card_id} <= own_cards
     service.db_sink.create_many.assert_called_once()
+
+
+def test_generate_continues_five_seconds_after_last_transaction(svc, monkeypatch):
+    last = datetime(2026, 10, 25, 8, 0, 0, tzinfo=timezone.utc)
+    monkeypatch.setattr(service.db_sink, "last_transacted_at", lambda: last)
+    txns = svc.generate(count=3)
+    assert txns[0].transacted_at == last + timedelta(seconds=5)
+    assert txns[1].transacted_at - txns[0].transacted_at == timedelta(minutes=15)
+
+
+def test_live_generation_never_starts_before_now(svc, monkeypatch):
+    monkeypatch.setattr(
+        service.db_sink, "last_transacted_at", lambda: datetime(2020, 1, 1, tzinfo=timezone.utc)
+    )
+    before = datetime.now(tz=timezone.utc).replace(microsecond=0)
+    assert svc.generate(count=1, live=True)[0].transacted_at >= before
 
 
 def test_generate_honours_count_without_customer(svc):

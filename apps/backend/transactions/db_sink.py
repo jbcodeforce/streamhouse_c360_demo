@@ -7,8 +7,8 @@ DDL, column list and row mapping.
 
 from __future__ import annotations
 
-from datetime import datetime, timezone
-from uuid import UUID, uuid4
+from datetime import datetime
+from uuid import UUID
 
 import psycopg2.extras
 
@@ -109,8 +109,7 @@ def seed_from_csv(transactions: list[Transaction]) -> None:
 
 
 def create(data: TransactionCreate) -> Transaction:
-    now = datetime.now(tz=timezone.utc)
-    transaction = Transaction(transaction_id=uuid4(), created_at=now, **data.model_dump())
+    transaction = Transaction.from_create(data)
     with db.cursor(dict_rows=True, commit=True) as cur:
         cur.execute(_INSERT_RETURNING_SQL, _insert_params(transaction))
         row = cur.fetchone()
@@ -126,6 +125,13 @@ def create_many(transactions: list[Transaction]) -> list[Transaction]:
             cur, _SEED_SQL, [_insert_params(t) for t in transactions], page_size=100
         )
     return transactions
+
+
+def last_transacted_at() -> datetime | None:
+    """Return the latest ``transacted_at`` in the table (the generation watermark), or None."""
+    with db.cursor() as cur:
+        cur.execute("SELECT MAX(transacted_at) FROM transactions")
+        return cur.fetchone()[0]
 
 
 def get_by_id(transaction_id: UUID) -> Transaction | None:

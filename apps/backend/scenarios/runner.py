@@ -7,8 +7,8 @@ uuid5 derivation as accounts/inventory.py.
 
 from __future__ import annotations
 
-from datetime import datetime, timezone
-from uuid import UUID, uuid4, uuid5
+from datetime import datetime, timedelta, timezone
+from uuid import UUID, uuid5
 
 from scenarios.models import ScenarioDefinition
 from scenarios.registry import ACCOUNT_NUMBERS
@@ -36,8 +36,6 @@ def build_transactions(
     account_numbers = ACCOUNT_NUMBERS[defn.scenario_id]
     result: list[TransactionCreate] = []
     for txn_def, acct_num in zip(defn.transactions, account_numbers, strict=True):
-        from datetime import timedelta
-
         transacted_at = now + timedelta(seconds=txn_def.offset_seconds)
         result.append(
             TransactionCreate(
