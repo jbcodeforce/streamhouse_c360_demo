@@ -7,11 +7,12 @@
         'key.format': 'avro-registry',
         'value.format': 'avro-registry',
         'kafka.cleanup-policy': 'compact',
-        'kafka.retention.time': '0',
         'kafka.producer.compression.type': 'snappy',
         'scan.bounded.mode': 'unbounded',
         'scan.startup.mode': 'earliest-offset',
-        'value.fields-include': 'all'
+        'value.fields-include': 'all',
+        'error-handling.mode' = 'log',
+        'error-handling.log.target' = 'dim_customers_log'
     }
 ) }}
 WITH card_account AS (

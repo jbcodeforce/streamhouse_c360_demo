@@ -10,7 +10,9 @@
         'kafka.cleanup-policy': 'delete',
         'scan.bounded.mode': 'unbounded',
         'scan.startup.mode': 'earliest-offset',
-        'value.format': 'avro-registry'
+        'value.format': 'avro-registry',
+        'error-handling.mode' = 'log',
+        'error-handling.log.target' = 'src_transactions_log'
     },
     pre_hook=[
         "ALTER TABLE {{ source('cdc', 'transactions') }} SET ( 'changelog.mode' = 'append')"

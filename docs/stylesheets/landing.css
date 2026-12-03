@@ -1,4 +1,7 @@
 /* Landing page (docs/index.md): animated hero + tiles */
+table thead th {
+  background-color: #e9ecef;
+}
 
 .sh-hero {
   position: relative;

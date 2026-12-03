@@ -9,14 +9,20 @@ nav:
     - Flink: build_flink_dsp.md
     - Fit for purpose: fit_for_purpose.md
   - Deployments:
-    - AWS RDS: sre_aws.md
     - Local CDC: local_cdc.md
     - Confluent Cloud: sre_ccloud_tf.md
+    - AWS RDS: sre_aws.md
     - CC Console: sre_ccloud.md
     - Confluent Platform: cp_sh.md
     - Monitoring: monitoring.md
+    - Cleaning: cleanup.md
   - Demo Script: demo_script.md
-  - Cleaning: cleanup.md
+  - Other Assets:
+    - Flink Tools Agents: https://jbcodeforce.github.io/flink-tools-for-agents
+    - Flink Book: https://jbcodeforce.github.io/flink-studies
+    - Digital Twin demo: https://jbcodeforce.github.io/streamhouse_digital_twin
+    - Healthcare demo: https://jbcodeforce.github.io/healthcare-shift-left-demo/
+ 
  
 extra_css:
   - stylesheets/landing.css
