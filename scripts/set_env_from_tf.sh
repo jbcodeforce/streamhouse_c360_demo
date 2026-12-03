@@ -62,6 +62,10 @@ export FLINK_SNAPSHOT_COMPUTE_POOL_ID=$(terraform -chdir="${CCLOUD_DIR}" output 
 # keeps them matched to FLINK_ENV_ID instead of drifting to a stale environment.
 export FLINK_API_KEY=$(terraform -chdir="${CCLOUD_DIR}" output -raw flink_api_key_id 2>/dev/null || true)
 export FLINK_API_SECRET=$(terraform -chdir="${CCLOUD_DIR}" output -raw flink_api_key_secret 2>/dev/null || true)
+# Tableflow-scoped key for dbt (profile: tableflow_api_key/_secret). Used together with
+# database_kafka_cluster_id (KAFKA_CLUSTER_ID) instead of a global API key.
+export TABLEFLOW_API_KEY=$(terraform -chdir="${CCLOUD_DIR}" output -raw tableflow_api_key_id 2>/dev/null || true)
+export TABLEFLOW_API_SECRET=$(terraform -chdir="${CCLOUD_DIR}" output -raw tableflow_api_key_secret 2>/dev/null || true)
 export FLINK_CATALOG=$(terraform -chdir="${CCLOUD_DIR}" output -raw env_display_name 2>/dev/null || true)
 export FLINK_DATABASE="${KAFKA_CLUSTER_NAME}"
 if [[ -n "${CLOUD_REGION}" && -n "${CLOUD_PROVIDER}" ]]; then
@@ -136,6 +140,8 @@ env_vars = {
     "FLINK_SNAPSHOT_COMPUTE_POOL_ID": os.environ.get("FLINK_SNAPSHOT_COMPUTE_POOL_ID") or None,
     "FLINK_API_KEY": os.environ.get("FLINK_API_KEY") or None,
     "FLINK_API_SECRET": os.environ.get("FLINK_API_SECRET") or None,
+    "TABLEFLOW_API_KEY": os.environ.get("TABLEFLOW_API_KEY") or None,
+    "TABLEFLOW_API_SECRET": os.environ.get("TABLEFLOW_API_SECRET") or None,
     "FLINK_REST_ENDPOINT": os.environ.get("FLINK_REST_ENDPOINT") or None,
     "FLINK_CATALOG": os.environ.get("FLINK_CATALOG") or None,
     "FLINK_DATABASE": os.environ.get("FLINK_DATABASE") or None,

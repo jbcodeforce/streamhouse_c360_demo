@@ -119,3 +119,17 @@ output "schema_registry_api_key_secret" {
   value       = confluent_api_key.schema-registry-api-key.secret
   sensitive   = true
 }
+
+# ------------------------------------------------------
+# Tableflow (dbt-confluent tableflow_api_key / tableflow_api_secret)
+# ------------------------------------------------------
+output "tableflow_api_key_id" {
+  description = "Tableflow API key ID (TABLEFLOW_API_KEY)"
+  value       = confluent_api_key.tableflow-api-key.id
+}
+
+output "tableflow_api_key_secret" {
+  description = "Tableflow API key secret (TABLEFLOW_API_SECRET)"
+  value       = confluent_api_key.tableflow-api-key.secret
+  sensitive   = true
+}

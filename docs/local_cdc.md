@@ -24,7 +24,7 @@ Run the CDC path entirely on your workstation: a local PostgreSQL 17 container a
 All variables live in `apps/backend/.env` (gitignored). Generate it from the Terraform outputs:
 
 ```sh
-./scripts/set_env_from_tf.sh
+source ./scripts/set_env_from_tf.sh
 ```
 
 Debezium needs `KAFKA_BOOTSTRAP_SERVERS`, `KAFKA_API_KEY`, `KAFKA_API_SECRET`, `SCHEMA_REGISTRY_URL`, `SCHEMA_REGISTRY_API_KEY` and `SCHEMA_REGISTRY_API_SECRET`. Variables already exported in your shell take precedence over the file.

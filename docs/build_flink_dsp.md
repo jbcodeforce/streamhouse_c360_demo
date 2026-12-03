@@ -1,7 +1,7 @@
 # Build Flink Processing
 
 !!! info "Version"
-    **Last updated:** 2026-11-30
+    **Last updated:** 2026-12-02
 
 This section addresses the Flink pipeline definition and management using [Confluent dbt](https://pypi.org/project/dbt-confluent/) plugin.
 
@@ -443,6 +443,20 @@ Each test takes about 10 seconds, because it submits a Flink statement.
 ## Undeploy
 
 As dbt does not support undeploying, we need another tool to manage the drop table and undeploy operations. The [flink-tools-for-agents](https://github.com/jbcodeforce/flink-tools-for-agents/tree/main/tools/flink) project includes tools to define a manifest of metadata about existing statements and then perform deploy, undeploy, and drop tables.
+
+This repository has one in [`pipelines/models/deploy_manifest.json`](https://github.com/jbcodeforce/streamhouse_c360_demo/blob/main/pipelines/models/deploy_manifest.json). It defines:
+
+* the statement groups `c360_pipeline`, `crm_pipeline` and `fraud_pipeline`, in deploy order;
+* the `drop_tables` groups `c360`, `crm`, `fraud`, `cdc`, `connect` and `seeds`.
+
+Regenerate the manifest if models were added or removed (the clone of `flink-tools-for-agents` is next to this repository):
+
+    ```sh
+    cd flink-tools-for-agents
+    uv run generate-manifest --sql-dir ../streamhouse_c360_demo/pipelines/models --overwrite
+    ```
+
+
 
 See [dedicated cleanup chapter](./cleanup.md)
 

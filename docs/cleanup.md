@@ -1,7 +1,7 @@
 # Cloud Resources Cleanup
 
 !!! info "Version"
-    **Last updated:** 2026-11-24
+    **Last updated:** 2026-12-02
 
 
 There are different cleaning operations to perform depending on the need.
