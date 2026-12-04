@@ -14,3 +14,8 @@ RUN microdnf install -y unzip && microdnf clean all \
 
 FROM quay.io/debezium/connect:3.0.0.Final
 COPY --from=avro /tmp/avro-lib /kafka/connect/confluent-avro-converter
+# The outbox connector uses BinaryDataConverter, which instantiates the Avro
+# converter as a delegate from the Postgres connector's plugin classloader. That
+# loader cannot see the plugin directory above, so the jars must also live inside
+# the connector's own directory (else: NullContextNameStrategy ClassNotFound).
+COPY --from=avro /tmp/avro-lib /kafka/connect/debezium-connector-postgres/confluent-avro-converter

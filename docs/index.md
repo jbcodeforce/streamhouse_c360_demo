@@ -80,14 +80,18 @@ hide:
 
     Monthly cost by Flink pipeline, from the Confluent REST API. [Explore](#billing-aggregation)
 
+-   ![](./diagrams/app/account.drawio.png){ loading=lazy }
+    
+    **Transactional Outbox Pattern**
+    
+    [Explore](./outbox.md)
 
-
-    Live dashboard for the Streamhouse resource with Prometheus and Grafana.  
+    
 
 -   ![](./images/monitoring/grafana_dashboard.png){ loading=lazy }
     
     **Prometheus & Grafana Monitoring**
-    
+    Live dashboard for the Streamhouse resource with Prometheus and Grafana.  
     [Explore](./monitoring.md)
 </div>
 
@@ -244,7 +248,7 @@ Confluent has developed two Python modules: [`dbt-confluent`](https://pypi.org/p
 
 All the Flink statements presented in this repository are deployed using Confluent dbt. Project management is complemented by other personal CLIs.
 
-[See this note](./flink_deployment.md) to review the development approach and deployment pattern using dbt for this solution.
+[See this note](./build_flink_dsp.md) to review the development approach and deployment pattern using dbt for this solution.
 
 [See Confluent dbt product documentation](https://docs.confluent.io/cloud/current/flink/operate-and-deploy/deploy-flink-dbt.html) and for dbt beginners, see my [dbt summary and how-to chapter.](https://jbcodeforce.github.io/flink-studies/coding/dbt/)
 
@@ -354,7 +358,7 @@ A ready-to-run notebook is provided at [`notebooks/c360_profile_lightning_query.
 
 ![](./images/notebook_and_LT.png)
 
-[See the demonstration script](./demo_script.md#data-science-and-ad-hoc-analytics-with-jupyter-notebook) for how to run the notebook.
+[See the demonstration script](./demo_script.md#11-data-science-and-ad-hoc-analytics-with-jupyter-notebook) for how to run the notebook.
 
 ### Complex event processing for fraud detection
 

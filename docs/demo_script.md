@@ -16,7 +16,7 @@ For each approach the following activities are common:
 
 * [Deploying the Flink pipeline](./build_flink_dsp.md) to build the customer 360 analytics profile using Confluent dbt.
 * Run the application with local components and follow the [script below](#demonstration-scenarios)
-* Demosntrate the [Jupyter Notebook integration with Streamhouse serve layer, for Ad-hoc Analytics](#data-science-and-ad-hoc-analytics-with-jupyter-notebook): Explore the Real-Time Context Engine / Lightning Table using Python and Pandas (`notebooks/c360_profile_lightning_query.ipynb`).
+* Demosntrate the [Jupyter Notebook integration with Streamhouse serve layer, for Ad-hoc Analytics](#11-data-science-and-ad-hoc-analytics-with-jupyter-notebook): Explore the Real-Time Context Engine / Lightning Table using Python and Pandas (`notebooks/c360_profile_lightning_query.ipynb`).
 
 ## Run with a remote database server
 

@@ -26,8 +26,13 @@ def _a_customer_id():
     return existing[0].customer_id
 
 
-def test_create_and_get_roundtrip(account_payload):
+def test_create_and_get_roundtrip(account_payload, monkeypatch):
     from accounts import db_sink
+    from config import settings
+
+    # This test is about persistence; the outbox needs the Terraform-registered
+    # schema (see test_accounts_outbox_postgres.py).
+    monkeypatch.setattr(settings, "OUTBOX_ENABLED", False)
     from accounts.models import AccountCreate
 
     db_sink.init_db()

@@ -14,7 +14,10 @@ import psycopg2.errors
 from fastapi import HTTPException
 
 import db
+import outbox
+from accounts import events
 from accounts.models import Account, AccountCreate, AccountUpdate
+from config import settings
 
 # ---------------------------------------------------------------------------
 # Schema
@@ -94,6 +97,14 @@ def seed_from_csv(accounts: list[Account]) -> None:
     db.seed_if_empty("accounts", accounts, _SEED_SQL, _insert_params, label="accounts")
 
 
+def _enqueue(cur, account_id: UUID, domain_events: list[dict]) -> None:
+    """Write *domain_events* to the outbox in the caller's transaction."""
+    if not settings.OUTBOX_ENABLED:
+        return
+    for event in domain_events:
+        outbox.enqueue(cur, events.AGGREGATE_TYPE, account_id, event)
+
+
 def create(data: AccountCreate) -> Account:
     now = datetime.now(tz=timezone.utc)
     account = Account(account_id=uuid4(), created_at=now, updated_at=now, **data.model_dump())
@@ -101,12 +112,20 @@ def create(data: AccountCreate) -> Account:
         with db.cursor(dict_rows=True, commit=True) as cur:
             cur.execute(_INSERT_RETURNING_SQL, _insert_params(account))
             row = cur.fetchone()
-        return Account(**row)
+            created = Account(**row)
+            _enqueue(cur, created.account_id, [events.opened(created)])
+        return created
     except psycopg2.errors.UniqueViolation as exc:
         raise HTTPException(status_code=409, detail="An account with that account number already exists") from exc
 
 
 def update(account_id: UUID, data: AccountUpdate) -> Account | None:
+    """Apply a partial update and raise the matching domain events atomically.
+
+    The row is locked (``FOR UPDATE``) so the status transition is validated
+    against, and the events derived from, the exact state being replaced.
+    Raises :class:`accounts.events.InvalidTransition` for a disallowed status change.
+    """
     fields = {k: v for k, v in data.model_dump().items() if v is not None}
     if not fields:
         return get_by_id(account_id)
@@ -118,9 +137,17 @@ def update(account_id: UUID, data: AccountUpdate) -> Account | None:
     sql = f"UPDATE accounts SET {set_clause} WHERE account_id = %s RETURNING *"  # noqa: S608 — columns from model field names only
 
     with db.cursor(dict_rows=True, commit=True) as cur:
+        cur.execute("SELECT * FROM accounts WHERE account_id = %s FOR UPDATE", (str(account_id),))
+        current = cur.fetchone()
+        if current is None:
+            return None
+        before = Account(**current)
+        if "status" in fields:
+            events.check_transition(before.status, fields["status"])
         cur.execute(sql, values)
-        row = cur.fetchone()
-    return Account(**row) if row else None
+        after = Account(**cur.fetchone())
+        _enqueue(cur, after.account_id, events.for_update(before, after))
+    return after
 
 
 def get_by_id(account_id: UUID) -> Account | None:

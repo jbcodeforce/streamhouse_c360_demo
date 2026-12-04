@@ -75,6 +75,11 @@ class Settings(BaseSettings):
     # here for a downstream Flink agent to classify intents. The value schema is
     # registered at runtime (chat/conversation_producer.py); the topic is not.
     KAFKA_TOPIC_AGENT_CONVERSATIONS: str = "agent_conversations"
+    # Transactional outbox for account lifecycle events (accounts/events.py).
+    # Events are Avro-encoded with the latest schema registered by Terraform
+    # (IaC/schemas) under ``account.events-value``; Debezium publishes them to
+    # the ``account.events`` topic. Disable to run without Schema Registry.
+    OUTBOX_ENABLED: bool = True
 
     # Assistant chat page: the greeting shown in the empty state. Served by
     # GET /api/v1/chat/welcome so the frontend can confirm it reaches the

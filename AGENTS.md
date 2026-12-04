@@ -16,6 +16,7 @@ This document outlines the architecture, decisions, security practices, and infr
 Terraform is organized under the [`IaC/`](IaC/) directory as **three independent root modules** (separate local state), each file-per-concern. This split lets the core Confluent Cloud stack runs locally with **no AWS credentials**; AWS and the managed connector are opt-in cost paths.
 
 - [`IaC/ccloud/`](IaC/ccloud/) — **core Confluent Cloud stack (no AWS)**: environment, Kafka cluster, Flink compute pool, Schema Registry, service account + Kafka/SR API keys. Run with [`scripts/tf.sh`](scripts/tf.sh). Needs only `CONFLUENT_CLOUD_API_KEY/SECRET`.
+- [`IaC/schemas/`](IaC/schemas/) — **outbox event schemas**: registers the Avro schema `account.events-value` in Schema Registry (reads `../ccloud/terraform.tfstate`). The backend never registers it. Run `terraform` directly after `IaC/ccloud`.
 - [`IaC/connector/`](IaC/connector/) — **managed Debezium Postgres CDC connector + AWS dependency**: reads the core stack's outputs from `../ccloud/terraform.tfstate` via `terraform_remote_state`, and the RDS credentials from AWS Secrets Manager. Run with [`scripts/tf_connector.sh`](scripts/tf_connector.sh) (needs AWS creds). Optional — in local mode the backend app writes Debezium-shaped events directly to `cdc.public.*` topics instead, or Debezium can run locally against a local Postgres (see section 3).
 - [`IaC/AWS/`](IaC/AWS/) — **AWS stack**: PostgreSQL RDS 17 (CDC-ready), VPC/subnet lookups, security group (allowlists Confluent egress IPs), KMS, and the Secrets Manager secret consumed by `IaC/connector/`. Run with [`scripts/tf_aws.sh`](scripts/tf_aws.sh) (needs AWS creds + `CONFLUENT_CLOUD_API_KEY/SECRET` exported; the security group reads Confluent egress IPs). Files: `provider.tf`, `variables.tf`, `data.tf`, `aws.tf`, `outputs.tf`.
 
@@ -48,6 +49,7 @@ Key behaviors to preserve:
 - **Worker env vars** must use the `CONNECT_` prefix (e.g. `CONNECT_*_STORAGE_REPLICATION_FACTOR=3`) or the image ignores them. SASL settings are needed for the worker, producer, admin and consumer clients.
 - **Postgres is addressed by the container IP** (read from `container list`), not `localhost`, which inside the Debezium container is the container itself.
 - **The replication slot is created by Debezium** with `pgoutput`. Do not pre-create it with `test_decoding`: `start_debezium.sh` aborts if a mismatched slot exists, and `--full-reset` drops it. The Postgres container already starts with `wal_level=logical`, so no separate CDC configuration script is needed.
+- **Outbox connector**: `start_debezium.sh` (and the compose `register_connector.sh`) also applies `postgres-outbox` on `public.outbox_events`, publication `c360_outbox_publication`, slot `debezium_outbox_slot`, with the `outbox.EventRouter` SMT → topic `account.events` keyed by `account_id`; `BinaryDataConverter` delegates to `AvroConverter` because the payload is already Avro. Details: [`docs/outbox.md`](docs/outbox.md).
 - **The backend never produces `cdc.public.*`**: the Kafka producers and the `SINK` / `KAFKA_PRODUCE_ENABLED` / `CDC_CONNECTOR_ENABLED` settings were removed; all change events come from Debezium.
 
 ---
@@ -96,6 +98,10 @@ Two prerequisites stay outside the app: the RDS parameter group must set
 backend as `DATABASE_URL`. The schema's field definitions live in each service's
 `db_sink.py`; shared connection/transaction/seed mechanics live in
 [`apps/backend/db.py`](apps/backend/db.py).
+
+### Account lifecycle outbox (backend-owned)
+
+Account state changes raise named domain events (`AccountOpened`, `AccountFrozen`, `AccountReactivated`, `AccountClosed`, `CreditLimitChanged`; rules in [`accounts/events.py`](apps/backend/accounts/events.py)). [`outbox.py`](apps/backend/outbox.py) writes them to `outbox_events` in the **same transaction** as the account change (`accounts/db_sink.py`), then deletes the row (Debezium reads the WAL). Preserve: `CLOSED` is terminal (HTTP 409 on bad transitions); `DELETE /accounts/{id}` is a soft close, never a hard delete; the Avro schema lives in `IaC/schemas/account.events-value.avsc` and is registered by Terraform, not at runtime; `OUTBOX_ENABLED=false` disables event writes.
 
 ### Local Testing (scripts/)
 

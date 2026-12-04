@@ -87,3 +87,13 @@ def test_delete_204(client, monkeypatch):
     monkeypatch.setattr(service, "delete_by_id", lambda _id: True)
     resp = client.delete(f"/api/v1/accounts/{uuid4()}")
     assert resp.status_code == 204
+
+
+def test_update_invalid_transition_409(client, monkeypatch):
+    from accounts.events import InvalidTransition
+
+    def _raise(_id, _data):
+        raise InvalidTransition("Cannot move an account from CLOSED to ACTIVE")
+    monkeypatch.setattr(service, "update", _raise)
+    resp = client.put(f"/api/v1/accounts/{uuid4()}", json={"status": "ACTIVE"})
+    assert resp.status_code == 409

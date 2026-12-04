@@ -1,0 +1,62 @@
+{
+  "type": "record",
+  "name": "AccountEvent",
+  "namespace": "c360.accounts",
+  "doc": "Account lifecycle event published through the transactional outbox. One named event per transition; keyed by account_id on topic account.events.",
+  "fields": [
+    {"name": "event_id", "type": "string", "doc": "Unique event id (UUID)"},
+    {"name": "event_type", "type": "string", "doc": "AccountOpened | AccountFrozen | AccountReactivated | AccountClosed | CreditLimitChanged"},
+    {"name": "account_id", "type": "string", "doc": "Aggregate id (UUID); also the Kafka key"},
+    {"name": "customer_id", "type": "string", "doc": "Owning customer (UUID)"},
+    {"name": "occurred_at", "type": {"type": "long", "logicalType": "timestamp-millis"}},
+    {
+      "name": "data",
+      "doc": "Event-specific body; the record type matches event_type",
+      "type": [
+        {
+          "type": "record",
+          "name": "AccountOpened",
+          "fields": [
+            {"name": "account_number", "type": "string"},
+            {"name": "account_type", "type": "string"},
+            {"name": "currency", "type": "string"},
+            {"name": "opening_balance", "type": {"type": "bytes", "logicalType": "decimal", "precision": 18, "scale": 2}},
+            {"name": "credit_limit", "type": ["null", {"type": "bytes", "logicalType": "decimal", "precision": 18, "scale": 2}], "default": null},
+            {"name": "opened_date", "type": {"type": "int", "logicalType": "date"}}
+          ]
+        },
+        {
+          "type": "record",
+          "name": "AccountFrozen",
+          "fields": [
+            {"name": "previous_status", "type": "string"}
+          ]
+        },
+        {
+          "type": "record",
+          "name": "AccountReactivated",
+          "fields": [
+            {"name": "previous_status", "type": "string"}
+          ]
+        },
+        {
+          "type": "record",
+          "name": "AccountClosed",
+          "fields": [
+            {"name": "previous_status", "type": "string"},
+            {"name": "closed_date", "type": ["null", {"type": "int", "logicalType": "date"}], "default": null},
+            {"name": "final_balance", "type": {"type": "bytes", "logicalType": "decimal", "precision": 18, "scale": 2}}
+          ]
+        },
+        {
+          "type": "record",
+          "name": "CreditLimitChanged",
+          "fields": [
+            {"name": "previous_credit_limit", "type": ["null", {"type": "bytes", "logicalType": "decimal", "precision": 18, "scale": 2}], "default": null},
+            {"name": "new_credit_limit", "type": ["null", {"type": "bytes", "logicalType": "decimal", "precision": 18, "scale": 2}], "default": null}
+          ]
+        }
+      ]
+    }
+  ]
+}

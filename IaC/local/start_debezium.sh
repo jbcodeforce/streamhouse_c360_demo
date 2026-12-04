@@ -28,6 +28,8 @@
 #   LOCAL_PG_USER/PASSWORD/DB/PORT   Postgres connection (see start_local_pg_server.sh)
 #   PG_PUBLICATION           Publication to stream (default: c360_cdc_publication)
 #   PG_SLOT                  Replication slot (default: debezium_slot)
+#   PG_OUTBOX_PUBLICATION    Outbox publication (default: c360_outbox_publication)
+#   PG_OUTBOX_SLOT           Outbox replication slot (default: debezium_outbox_slot)
 # ─────────────────────────────────────────────────────────────────────────────
 set -euo pipefail
 
@@ -47,6 +49,7 @@ DEBEZIUM_CONTAINER_NAME="${DEBEZIUM_CONTAINER_NAME:-c360-debezium}"
 DEBEZIUM_IMAGE="quay.io/debezium/connect:3.0.0.Final"
 DEBEZIUM_PORT="${DEBEZIUM_PORT:-8083}"
 CONNECTOR_NAME="postgres-cdc"
+OUTBOX_CONNECTOR_NAME="postgres-outbox"
 
 PG_CONTAINER_NAME="${PG_CONTAINER_NAME:-c360-postgres}"
 LOCAL_PG_USER="${LOCAL_PG_USER:-dbadmin}"
@@ -54,6 +57,8 @@ LOCAL_PG_PASSWORD="${LOCAL_PG_PASSWORD:-localdevonly}"
 LOCAL_PG_DB="${LOCAL_PG_DB:-c360db}"
 PG_PUBLICATION="${PG_PUBLICATION:-c360_cdc_publication}"
 PG_SLOT="${PG_SLOT:-debezium_slot}"
+PG_OUTBOX_PUBLICATION="${PG_OUTBOX_PUBLICATION:-c360_outbox_publication}"
+PG_OUTBOX_SLOT="${PG_OUTBOX_SLOT:-debezium_outbox_slot}"
 
 # Confluent Avro converter. Not shipped in the Debezium image, so it is downloaded
 # once into a cache dir and mounted as a Connect plugin. 7.8.x matches Kafka 3.8.
@@ -152,6 +157,10 @@ psql_pg() { container exec "${PG_CONTAINER_NAME}" psql -U "${LOCAL_PG_USER}" -d 
   die "Publication '${PG_PUBLICATION}' not found. Start the backend once
     (or run apps/backend/bootstrap.py) to create it."
 
+[[ "$(psql_pg -c "SELECT count(*) FROM pg_publication WHERE pubname='${PG_OUTBOX_PUBLICATION}'")" == "1" ]] || \
+  die "Publication '${PG_OUTBOX_PUBLICATION}' not found. Start the backend once
+    (or run apps/backend/bootstrap.py) to create the outbox table and publication."
+
 # A slot created by another plugin (e.g. test_decoding) would make the connector fail.
 # --full-reset drops the slot below, so it is the way out of this state.
 SLOT_PLUGIN="$(psql_pg -c "SELECT plugin FROM pg_replication_slots WHERE slot_name='${PG_SLOT}'")"
@@ -165,6 +174,7 @@ fi
 if [[ "${DO_FULL_RESET}" == true ]]; then
   log "--full-reset: dropping PG replication slot '${PG_SLOT}' (if exists) …"
   psql_pg -c "SELECT pg_drop_replication_slot('${PG_SLOT}')" 2>/dev/null || true
+  psql_pg -c "SELECT pg_drop_replication_slot('${PG_OUTBOX_SLOT}')" 2>/dev/null || true
 
   log "--full-reset: deleting Connect metadata topics …"
   # Use -u for Basic Auth (same as create_debezium_topics.sh's -K <(printf user=...)).
@@ -235,6 +245,7 @@ else
     --dns 8.8.8.8 \
     --dns 1.1.1.1 \
     --volume "${AVRO_LIB_DIR}:/kafka/connect/confluent-avro-converter:ro" \
+    --volume "${AVRO_LIB_DIR}:/kafka/connect/debezium-connector-postgres/confluent-avro-converter:ro" \
     --env HEAP_OPTS="-Xms256M -Xmx1G" \
     --env BOOTSTRAP_SERVERS="${BOOTSTRAP_SERVERS}" \
     --env GROUP_ID="c360-debezium" \
@@ -280,13 +291,26 @@ else
   log "Connect REST API is ready (${ELAPSED}s)."
 fi
 
-# ── Create / update the PostgreSQL CDC connector (idempotent PUT) ──────────────
-log "Applying connector '${CONNECTOR_NAME}' …"
-export PG_IP LOCAL_PG_USER LOCAL_PG_PASSWORD LOCAL_PG_DB PG_PUBLICATION PG_SLOT
-CONNECTOR_CONFIG="$(python3 - <<'PY'
+# ── Create / update the connectors (idempotent PUT) ────────────────────────────
+# postgres-cdc    : table CDC -> cdc.public.* (Avro envelope).
+# postgres-outbox : transactional outbox -> <aggregate_type>.events (e.g. account.events).
+#                   The outbox.EventRouter SMT routes by aggregate_type, keys by
+#                   aggregate_id and emits the payload column unchanged; the payload
+#                   is already Avro (Confluent wire format, schema registered by
+#                   IaC/schemas), so BinaryDataConverter passes it through as-is.
+export PG_IP LOCAL_PG_USER LOCAL_PG_PASSWORD LOCAL_PG_DB PG_PUBLICATION PG_SLOT \
+       PG_OUTBOX_PUBLICATION PG_OUTBOX_SLOT
+connector_config() {
+  CONNECTOR_KIND="$1" python3 - <<'PY'
 import json, os
 e = os.environ
 sr_auth = f"{e['SCHEMA_REGISTRY_API_KEY']}:{e['SCHEMA_REGISTRY_API_SECRET']}"
+avro = {
+    "schema.registry.url": e["SCHEMA_REGISTRY_URL"],
+    "basic.auth.credentials.source": "USER_INFO",
+    "basic.auth.user.info": sr_auth,
+}
+outbox = e["CONNECTOR_KIND"] == "outbox"
 cfg = {
     "connector.class": "io.debezium.connector.postgresql.PostgresConnector",
     "tasks.max": "1",
@@ -296,44 +320,65 @@ cfg = {
     "database.password": e["LOCAL_PG_PASSWORD"],
     "database.dbname": e["LOCAL_PG_DB"],
     "plugin.name": "pgoutput",
-    "publication.name": e["PG_PUBLICATION"],
+    "publication.name": e["PG_OUTBOX_PUBLICATION"] if outbox else e["PG_PUBLICATION"],
     "publication.autocreate.mode": "disabled",
-    "slot.name": e["PG_SLOT"],
-    "table.include.list": "public.accounts,public.cards,public.customers,public.transactions",
+    "slot.name": e["PG_OUTBOX_SLOT"] if outbox else e["PG_SLOT"],
+    "table.include.list": "public.outbox_events" if outbox
+        else "public.accounts,public.cards,public.customers,public.transactions",
     "snapshot.mode": "initial",
-    "tombstones.on.delete": "true",
-    # Topics become <prefix>.<schema>.<table> = cdc.public.<table>
-    "topic.prefix": "cdc",
+    "tombstones.on.delete": "false" if outbox else "true",
+    # table CDC: topics become <prefix>.<schema>.<table> = cdc.public.<table>
+    "topic.prefix": "outbox" if outbox else "cdc",
     "topic.creation.enable": "true",
     "topic.creation.default.replication.factor": "3",
     "topic.creation.default.partitions": "6",
     "topic.creation.default.cleanup.policy": "delete",
 }
-for side in ("key", "value"):
-    cfg[f"{side}.converter"] = "io.confluent.connect.avro.AvroConverter"
-    cfg[f"{side}.converter.schema.registry.url"] = e["SCHEMA_REGISTRY_URL"]
-    cfg[f"{side}.converter.basic.auth.credentials.source"] = "USER_INFO"
-    cfg[f"{side}.converter.basic.auth.user.info"] = sr_auth
+if outbox:
+    cfg.update({
+        "transforms": "outbox",
+        "transforms.outbox.type": "io.debezium.transforms.outbox.EventRouter",
+        "transforms.outbox.table.field.event.id": "id",
+        "transforms.outbox.table.field.event.key": "aggregate_id",
+        "transforms.outbox.table.field.event.payload": "payload",
+        "transforms.outbox.route.by.field": "aggregate_type",
+        "transforms.outbox.route.topic.regex": "(?<routedByValue>.*)",
+        "transforms.outbox.route.topic.replacement": "${routedByValue}.events",
+        "transforms.outbox.table.fields.additional.placement": "event_type:header:event_type",
+        "key.converter": "org.apache.kafka.connect.storage.StringConverter",
+        "value.converter": "io.debezium.converters.BinaryDataConverter",
+        "value.converter.delegate.converter.type": "io.confluent.connect.avro.AvroConverter",
+    })
+    for k, v in avro.items():
+        cfg[f"value.converter.delegate.converter.type.{k}"] = v
+else:
+    for side in ("key", "value"):
+        cfg[f"{side}.converter"] = "io.confluent.connect.avro.AvroConverter"
+        for k, v in avro.items():
+            cfg[f"{side}.converter.{k}"] = v
 print(json.dumps(cfg))
 PY
-)"
+}
 
-HTTP_CODE="$(curl -s -o /tmp/debezium-connector-response.json -w '%{http_code}' \
-  -X PUT "http://localhost:${DEBEZIUM_PORT}/connectors/${CONNECTOR_NAME}/config" \
-  -H "Content-Type: application/json" --data-binary @- <<<"${CONNECTOR_CONFIG}")"
-if [[ "${HTTP_CODE}" != "200" && "${HTTP_CODE}" != "201" ]]; then
-  err "Connector request failed (HTTP ${HTTP_CODE}):"
-  python3 -c 'import json,sys; print(json.load(open(sys.argv[1])).get("message",""))' \
-    /tmp/debezium-connector-response.json >&2 || cat /tmp/debezium-connector-response.json >&2
-  exit 1
-fi
-rm -f /tmp/debezium-connector-response.json
+apply_connector() {
+  local name="$1" kind="$2" config http_code state=""
+  log "Applying connector '${name}' …"
+  config="$(connector_config "${kind}")"
+  http_code="$(curl -s -o /tmp/debezium-connector-response.json -w '%{http_code}' \
+    -X PUT "http://localhost:${DEBEZIUM_PORT}/connectors/${name}/config" \
+    -H "Content-Type: application/json" --data-binary @- <<<"${config}")"
+  if [[ "${http_code}" != "200" && "${http_code}" != "201" ]]; then
+    err "Connector request failed (HTTP ${http_code}):"
+    python3 -c 'import json,sys; print(json.load(open(sys.argv[1])).get("message",""))' \
+      /tmp/debezium-connector-response.json >&2 || cat /tmp/debezium-connector-response.json >&2
+    exit 1
+  fi
+  rm -f /tmp/debezium-connector-response.json
 
-# ── Wait for the connector task to be RUNNING ──────────────────────────────────
-STATE=""
-for _ in $(seq 1 30); do
-  STATE="$(curl -s "http://localhost:${DEBEZIUM_PORT}/connectors/${CONNECTOR_NAME}/status" \
-    | python3 -c '
+  # Wait for the connector task to be RUNNING
+  for _ in $(seq 1 30); do
+    state="$(curl -s "http://localhost:${DEBEZIUM_PORT}/connectors/${name}/status" \
+      | python3 -c '
 import json, sys
 try:
     s = json.load(sys.stdin)
@@ -341,16 +386,20 @@ try:
     print(t[0]["state"] if t else s["connector"]["state"])
 except Exception:
     print("")' 2>/dev/null || true)"
-  [[ "${STATE}" == "RUNNING" || "${STATE}" == "FAILED" ]] && break
-  sleep 2
-done
-if [[ "${STATE}" != "RUNNING" ]]; then
-  err "Connector task state: ${STATE:-unknown}"
-  curl -s "http://localhost:${DEBEZIUM_PORT}/connectors/${CONNECTOR_NAME}/status" \
-    | python3 -c 'import json,sys; [print(t.get("trace","")[:800]) for t in json.load(sys.stdin).get("tasks",[])]' >&2 || true
-  exit 1
-fi
-log "✅ Connector '${CONNECTOR_NAME}' is RUNNING."
+    [[ "${state}" == "RUNNING" || "${state}" == "FAILED" ]] && break
+    sleep 2
+  done
+  if [[ "${state}" != "RUNNING" ]]; then
+    err "Connector '${name}' task state: ${state:-unknown}"
+    curl -s "http://localhost:${DEBEZIUM_PORT}/connectors/${name}/status" \
+      | python3 -c 'import json,sys; [print(t.get("trace","")[:800]) for t in json.load(sys.stdin).get("tasks",[])]' >&2 || true
+    exit 1
+  fi
+  log "✅ Connector '${name}' is RUNNING."
+}
+
+apply_connector "${CONNECTOR_NAME}" cdc
+apply_connector "${OUTBOX_CONNECTOR_NAME}" outbox
 
 # ── Summary ────────────────────────────────────────────────────────────────────
 echo ""
@@ -358,8 +407,9 @@ echo "  Connect REST API : http://localhost:${DEBEZIUM_PORT}"
 echo "  PostgreSQL       : ${PG_IP}:5432/${LOCAL_PG_DB} (publication ${PG_PUBLICATION}, slot ${PG_SLOT})"
 echo "  Kafka            : ${BOOTSTRAP_SERVERS}"
 echo "  Topics           : cdc.public.customers, cdc.public.accounts, cdc.public.cards, cdc.public.transactions"
+echo "  Outbox topics    : account.events (connector ${OUTBOX_CONNECTOR_NAME}, slot ${PG_OUTBOX_SLOT})"
 echo ""
-echo "  Status : curl -s http://localhost:${DEBEZIUM_PORT}/connectors/${CONNECTOR_NAME}/status | jq"
+echo "  Status : curl -s http://localhost:${DEBEZIUM_PORT}/connectors/<postgres-cdc|postgres-outbox>/status | jq"
 echo "  Logs   : $0 --logs"
 echo "  Stop   : $0 --stop"
 echo ""

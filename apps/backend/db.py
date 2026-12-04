@@ -75,24 +75,29 @@ def cursor(*, dict_rows: bool = False, commit: bool = False):
         put_conn(conn)
 
 
-def _ensure_cdc_table(cur, table: str) -> None:
-    """Ensure the CDC publication exists and includes *table* (idempotent)."""
-    cur.execute("SELECT 1 FROM pg_publication WHERE pubname = %s", (CDC_PUBLICATION,))
+def _ensure_cdc_table(cur, table: str, publication: str = CDC_PUBLICATION) -> None:
+    """Ensure *publication* exists and includes *table* (idempotent)."""
+    cur.execute("SELECT 1 FROM pg_publication WHERE pubname = %s", (publication,))
     if cur.fetchone() is None:
         # Identifiers cannot be bound as parameters; names are module constants.
-        cur.execute(f"CREATE PUBLICATION {CDC_PUBLICATION}")  # noqa: S608
+        cur.execute(f"CREATE PUBLICATION {publication}")  # noqa: S608
     cur.execute(
         "SELECT 1 FROM pg_publication_tables WHERE pubname = %s AND tablename = %s",
-        (CDC_PUBLICATION, table),
+        (publication, table),
     )
     if cur.fetchone() is None:
-        cur.execute(f"ALTER PUBLICATION {CDC_PUBLICATION} ADD TABLE {table}")  # noqa: S608
+        cur.execute(f"ALTER PUBLICATION {publication} ADD TABLE {table}")  # noqa: S608
 
 
-def init_schema(ddl_statements: Sequence[str], *, cdc_table: str | None = None) -> None:
+def init_schema(
+    ddl_statements: Sequence[str],
+    *,
+    cdc_table: str | None = None,
+    publication: str = CDC_PUBLICATION,
+) -> None:
     """Run *ddl_statements* in one transaction, then add *cdc_table* to the
-    CDC publication. All statements are idempotent (CREATE ... IF NOT EXISTS),
-    so this is safe to run on every startup."""
+    *publication* (default: the table CDC publication). All statements are
+    idempotent (CREATE ... IF NOT EXISTS), so this is safe to run on every startup."""
     conn = get_conn()
     try:
         conn.autocommit = False
@@ -100,7 +105,7 @@ def init_schema(ddl_statements: Sequence[str], *, cdc_table: str | None = None) 
             for stmt in ddl_statements:
                 cur.execute(stmt)
             if cdc_table is not None:
-                _ensure_cdc_table(cur, cdc_table)
+                _ensure_cdc_table(cur, cdc_table, publication)
         conn.commit()
     except Exception:
         conn.rollback()

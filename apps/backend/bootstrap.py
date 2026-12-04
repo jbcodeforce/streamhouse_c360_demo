@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import logging
 
+import outbox
 from accounts import (
     db_sink as accounts_db_sink,
     inventory as accounts_inventory,
@@ -48,6 +49,8 @@ def init_and_seed() -> None:
     accounts_db_sink.init_db()
     accounts = accounts_inventory.load()
     accounts_db_sink.seed_from_csv(accounts)
+
+    outbox.init_db()
 
     cards_db_sink.init_db()
     cards = cards_inventory.load()
