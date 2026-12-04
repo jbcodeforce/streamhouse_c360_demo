@@ -7,13 +7,15 @@ This section addresses the Flink pipeline definition and management using [Confl
 
 The dbt project is in the [`pipelines/`](https://github.com/jbcodeforce/streamhouse_c360_demo/tree/main/pipelines) folder.
 
-*As of 11/24** all commands were performed on MacOS.
+*As of 11/24* all commands were performed on MacOS.
 
 ## What is built
 
 We want to implement the following pipeline to process the raw/bronze layer of records coming out of the CDC Debezium source kafka connector (cdc.*):
 
+<figure markdown='span'>
 ![](./diagrams/stream-flink.drawio.png)
+</figure>
 
 To a silver layer which includes clean source data, with no duplicate, reflecting a canonical model and filtered records. The golden layer includes the `star schema` dimensions and facts. 
 
@@ -22,7 +24,7 @@ For this demonstration the following data products are implemented:
 | product name | scope |
 | --- |--- |
 | c360-profile | defines analytics about a customer based on the buying transactions done so far |
-| crm-summary | |
+| crm-summary | Customer Relationship management analytics. |
 
 The Confluent Cloud Flink statement organization reflects the medallion and star schema structure. The Flink statements run in a compute pool already created via the Terraform deployment (or reused and referenced in `FLINK_COMPUTE_POOL_ID`).
 

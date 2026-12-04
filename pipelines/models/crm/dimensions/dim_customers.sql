@@ -11,8 +11,8 @@
         'scan.bounded.mode': 'unbounded',
         'scan.startup.mode': 'earliest-offset',
         'value.fields-include': 'all',
-        'error-handling.mode' = 'log',
-        'error-handling.log.target' = 'dim_customers_log'
+        'error-handling.mode': 'log',
+        'error-handling.log.target': 'dim_customers_log'
     }
 ) }}
 WITH card_account AS (

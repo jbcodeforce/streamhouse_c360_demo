@@ -1,5 +1,5 @@
 import { useState, type FormEvent, type ReactNode } from 'react'
-import { Search } from 'lucide-react'
+import { Network, Search, X } from 'lucide-react'
 import { ApiError } from '../api/client'
 import { formatCurrency, formatMs, nf } from '../lib/format'
 import type { CustomerProfile } from '../types/analytics'
@@ -18,6 +18,8 @@ interface CustomerLookupProps {
    * name in the database and returns the matching profiles directly.
    */
   searchProfiles?: (name: string) => Promise<CustomerProfile[]>
+  /** Public URL of an architecture diagram; when set, an Architecture button opens it in a modal. */
+  architectureImage?: string
 }
 
 /** What the picker needs from a match (a Customer or a CustomerProfile). */
@@ -83,7 +85,9 @@ export default function CustomerLookup({
   search,
   getProfile,
   searchProfiles,
+  architectureImage,
 }: CustomerLookupProps) {
+  const [archOpen, setArchOpen] = useState(false)
   const [query, setQuery] = useState('')
   const [matches, setMatches] = useState<Match[] | null>(null)
   const [loadedProfiles, setLoadedProfiles] = useState<CustomerProfile[]>([])
@@ -172,7 +176,41 @@ export default function CustomerLookup({
         <button type="submit" className="btn btn--icon" disabled={searching}>
           <Search size={14} /> Search
         </button>
+        {architectureImage && (
+          <button
+            type="button"
+            className="btn btn--secondary btn--icon"
+            onClick={() => setArchOpen(true)}
+          >
+            <Network size={14} /> Architecture
+          </button>
+        )}
       </form>
+
+      {archOpen && architectureImage && (
+        <div className="dialog-backdrop" onClick={() => setArchOpen(false)}>
+          <div
+            className="dialog dialog--wide"
+            role="dialog"
+            aria-modal="true"
+            aria-label="Integration architecture"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="dialog__header">
+              <h2 style={{ margin: 0 }}>Integration architecture</h2>
+              <button
+                type="button"
+                className="btn btn--secondary btn--icon"
+                onClick={() => setArchOpen(false)}
+                aria-label="Close"
+              >
+                <X size={14} />
+              </button>
+            </div>
+            <img className="dialog__image" src={architectureImage} alt={`${title} architecture`} />
+          </div>
+        </div>
+      )}
 
       {searchError && <div className="status-msg status-msg--error">{searchError}</div>}
       {searching && <div className="status-msg">Searching…</div>}

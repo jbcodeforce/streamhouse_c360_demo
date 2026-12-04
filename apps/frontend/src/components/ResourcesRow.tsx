@@ -51,13 +51,16 @@ export default function ResourcesRow() {
   if (stages.length === 0) return null
 
   return (
-    <section className="resources-row" aria-label="Streamhouse resources">
-      {stages.map((s, i) => (
-        <div key={s.stage} style={{ display: 'contents' }}>
-          {i > 0 && <ArrowRight size={16} className="resources-row__arrow" aria-hidden="true" />}
-          <ResourceCard stage={s} />
-        </div>
-      ))}
-    </section>
+    <>
+      <h2 className="resources-title">Streamhouse Resources</h2>
+      <section className="resources-row" aria-label="Streamhouse resources">
+        {stages.map((s, i) => (
+          <div key={s.stage} style={{ display: 'contents' }}>
+            {i > 0 && <ArrowRight size={16} className="resources-row__arrow" aria-hidden="true" />}
+            <ResourceCard stage={s} />
+          </div>
+        ))}
+      </section>
+    </>
   )
 }

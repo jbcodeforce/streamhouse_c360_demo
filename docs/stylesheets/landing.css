@@ -137,3 +137,31 @@ table thead th {
     transform: none;
   }
 }
+/* Header toggle for the right-hand table of contents (see javascripts/landing.js) */
+html.sh-toc-hidden .md-sidebar--secondary {
+  display: none;
+}
+
+#sh-toc-toggle {
+  cursor: pointer;
+  background: none;
+  border: 0;
+  opacity: 0.7;
+}
+
+#sh-toc-toggle:hover,
+html:not(.sh-toc-hidden) #sh-toc-toggle {
+  opacity: 1;
+}
+
+#sh-toc-toggle svg {
+  fill: currentcolor;
+}
+
+@media screen and (max-width: 76.1875em) {
+  /* The TOC is already hidden on narrow screens, so the toggle is pointless there. */
+  #sh-toc-toggle {
+    display: none;
+  }
+}
+

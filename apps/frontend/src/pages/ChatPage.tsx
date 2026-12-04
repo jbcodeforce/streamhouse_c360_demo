@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { Bot, RotateCcw, Send } from 'lucide-react'
+import { Bot, Network, RotateCcw, Send, X } from 'lucide-react'
 import { ApiError } from '../api/client'
 import { getChatWelcome, resetChatSession, sendChatMessage } from '../api/chat'
 import type { ChatMessage } from '../types/chat'
@@ -19,6 +19,7 @@ export default function ChatPage() {
   const [input, setInput] = useState('')
   const [sending, setSending] = useState(false)
   const [sessionId, setSessionId] = useState<string | null>(null)
+  const [archOpen, setArchOpen] = useState(false)
   const scrollRef = useRef<HTMLDivElement>(null)
 
   // Fetch the greeting on mount. This also confirms the frontend reaches the
@@ -91,21 +92,59 @@ export default function ChatPage() {
             Ask questions about your customer 360 data in natural language.
           </p>
         </div>
-        {sessionId && (
-          <div className="chat-session">
-            <span className="chat-session__label">Session</span>
-            <code className="chat-session__id" title={sessionId}>{sessionId}</code>
-            <button
-              type="button"
-              className="btn btn--secondary btn--icon chat-session__reset"
-              onClick={() => void handleReset()}
-              disabled={sending}
-            >
-              <RotateCcw size={14} /> Reset
-            </button>
-          </div>
-        )}
+        <div className="chat-session">
+          {sessionId && (
+            <>
+              <span className="chat-session__label">Session</span>
+              <code className="chat-session__id" title={sessionId}>{sessionId}</code>
+            </>
+          )}
+          <button
+            type="button"
+            className="btn btn--secondary btn--icon chat-session__reset"
+            onClick={() => void handleReset()}
+            disabled={sending || (!sessionId && messages.length === 0)}
+          >
+            <RotateCcw size={14} /> Reset
+          </button>
+          <button
+            type="button"
+            className="btn btn--secondary btn--icon chat-session__reset"
+            onClick={() => setArchOpen(true)}
+          >
+            <Network size={14} /> Architecture
+          </button>
+        </div>
       </div>
+
+      {archOpen && (
+        <div className="dialog-backdrop" onClick={() => setArchOpen(false)}>
+          <div
+            className="dialog dialog--wide"
+            role="dialog"
+            aria-modal="true"
+            aria-label="Integration architecture"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="dialog__header">
+              <h2 style={{ margin: 0 }}>Integration architecture</h2>
+              <button
+                type="button"
+                className="btn btn--secondary btn--icon"
+                onClick={() => setArchOpen(false)}
+                aria-label="Close"
+              >
+                <X size={14} />
+              </button>
+            </div>
+            <img
+              className="dialog__image"
+              src="/chat_rtce.drawio.png"
+              alt="Real-time context engine integration architecture"
+            />
+          </div>
+        </div>
+      )}
 
       <div className="chat-panel">
         <div className="chat-panel__scroll" ref={scrollRef}>

@@ -1,7 +1,7 @@
 # Demonstration Script
 
 !!! info "Version"
-    **Last updated:** 2026-11-25
+    **Last updated:** 2026-12-03
 
 We may demonstrate the Streamhouse architecture in different ways, using one of the approaches implemented in this repository:
 
@@ -14,36 +14,39 @@ For each approach the following activities are common:
     * [using Terraform](./sre_ccloud_tf.md).
     * [or using the Confluent cloud console](./sre_ccloud.md)
 
-* [Deploying the Flink pipeline](./flink_deployment.md) to build the customer 360 analytics profile using Confluent dbt.
-* [See dedicated 'demo script' note](./demo_script.md) to run the application with local components.
-* [Jupyter Notebook for Ad-hoc Analytics](#data-science-and-ad-hoc-analytics-with-jupyter-notebook): Explore the Real-Time Context Engine / Lightning Table using Python and Pandas (`notebooks/c360_profile_lightning_query.ipynb`).
+* [Deploying the Flink pipeline](./build_flink_dsp.md) to build the customer 360 analytics profile using Confluent dbt.
+* Run the application with local components and follow the [script below](#demonstration-scenarios)
+* Demosntrate the [Jupyter Notebook integration with Streamhouse serve layer, for Ad-hoc Analytics](#data-science-and-ad-hoc-analytics-with-jupyter-notebook): Explore the Real-Time Context Engine / Lightning Table using Python and Pandas (`notebooks/c360_profile_lightning_query.ipynb`).
 
 ## Run with a remote database server
 
+The goal is to deploy a PostgreSQL instance in AWS RDS with the needed [AWS components](./sre_aws.md) using Terraform. As it involves AWS cost, it is not the recommended for quick demonstration.
 
-The goal is to deploy a PostgreSQL instance in AWS RDS with the needed [AWS components](./sre_aws.md) using Terraform. As it involves AWS cost, it is not the recommended day-to-day approach.
-
-The architecture of the demonstration at the high-level looks like:
+The architecture of this approach, at the high-level, looks like:
 
 <figure markdown='span'>
 ![](./diagrams/app/rds_execution.drawio.png)
 </figure>
 
-Once the Confluent Cloud and AWS resources are created by Terraform, you start the local web application that connects to remote database server. To do this deployment see the [SRE doc](./sre_ccloud_tf.md) to create resources in AWS using Terraform.
+* Once the Confluent Cloud and AWS resources are created by Terraform, you start the local web application that connects to remote database server, and to Confluent Cloud. To do this deployment see the [SRE doc](./sre_aws.md) to create resources in AWS using Terraform, and [SRE CCloud](./sre_ccloud_tf.md).
 
-* Once resources are deployed, set environment variables to access Confluent Cloud resources, like Kafka, schema Key/secret and bootstrap address:
+* Once resources are deployed, set environment variables to access Confluent Cloud resources, like Kafka, schema Key/secret and bootstrap address. This can be done one time using
     ```sh
     source ./scripts/set_env_from_tf.sh
     ```
+    This script will update the `apps/backend/.env`.
 
-    or use the .env file to create environment variables in your current terminal session:
+    To re-initialize a Terminal with those environment variables (for dbt deploymnet for example) run:
+
     ```sh
     set -a
     source apps/backend/.env
     set +a
     ```
-* Set the `ENV_CONFIG_FILE` environment variable to the `.env` file so the application can load the environment configuration. This method can help you maintain different `.env` files for different environments.
+
+* It is also possible to use different .env file. Set the `ENV_CONFIG_FILE` environment variable to the `.env` file so the application can load the environment configuration. This method can help you maintain different `.env` files for different environments.
     ```sh
+    # The following is the default setting
     export ENV_CONFIG_FILE=./apps/backend/.env
     ```
 
@@ -63,10 +66,23 @@ This approach uses the database and the Kafka connector locally and the web app 
 </figure>
 
 * Be sure to have the Confluent Cloud resources created with Terraform. To do this deployment see the [SRE doc](./sre_ccloud_tf.md)
-
+* Be sure the Terminal shell session has the environment variables set. 
+    ```sh
+    # First time to recreate .env
+    source ./scripts/set_env_from_tf.sh
+    # Or once .env is created
+    set -a
+    source apps/backend/.env
+    set +a
+    ```
+* Set where to find the specific `.env` file. You can use different .env file and reference it via environment variable:
+    ```sh
+    # default setting:
+    export ENV_CONFIG_FILE=$PWD/apps/backend/.env
+    ```
 * Start the local Postgresql server
     ```sh
-    # With creation of tables and creates some records
+    # With creation of Postgresql tables and creates some records
     ./IaC/local/start_local_pg_server.sh --seed
     # restarting an existing instance
     ./IaC/local/start_local_pg_server.sh 
@@ -85,17 +101,8 @@ This approach uses the database and the Kafka connector locally and the web app 
     └─────────────────────────────────────────────────────────┘
     ```
 
-* Set environment variables to access Confluent Cloud resources such as Kafka, Schema Registry keys/secrets and bootstrap address. This can be done by inspecting the Terraform output:
-    ```sh
-    source ./scripts/set_env_from_tf.sh
-    ```
 
-    or using your own scripts to get environment variables preset, to an existing Confluent Cloud environment.
 
-* Set where to find the specific `.env` file. You can use different .env file and reference it via environment variable:
-    ```sh
-    export ENV_CONFIG_FILE=$PWD/apps/backend/.env
-    ```
 * Start Debezium Server
     ```sh
     ./IaC/local/start_debezium.sh 
@@ -141,9 +148,9 @@ This approach uses the database and the Kafka connector locally and the web app 
 
 ## Demonstration Scenarios
 
-**[Optional]** to demonstrate the integration with Real-time context engine using local LLM. 
+**[Optional]** to demonstrate the integration with Confluent Real-Time Context Engine, we can use a local LLM sreved with oMLX (or ollama):
 
-* Download [omlx](https://omlx.ai/) or ollama
+* Download [omlx](https://omlx.ai/) or [ollama](https://ollama.com/)
 * Download one of the models from Huggingface: `Ornith-1.5-9B-MLX-8bit`
 
     ![](./images/hf_download.png)
@@ -154,11 +161,21 @@ This approach uses the database and the Kafka connector locally and the web app 
     ```
 
 
-### 1. Go to the web app
+### 1. Go to the web app main page
 
 [Web page is http://localhost:5173/](http://localhost:5173/)
 
+<figure markdown='span'>
+![](./images/home_page.png)
+</figure>
+
 ### 2. Deploy the Flink Statements / Materialized Tables
+
+If not done before, you can review the deployment of the different flink pipelines. Here is a static view from `dbt docs serve` executed under the pipelines folder.
+
+<figure markdown='span'>
+![](./images/dbt-pipeline-fc360.png)
+</figure>
 
 * Deploy the Flink statements using dbt
     ```sh
@@ -176,8 +193,9 @@ This approach uses the database and the Kafka connector locally and the web app 
     dbt run --select c360.dimensions.dim_transactions
     ```
 
-* Once all materialized tables are deployed, we need to enable RTCE on the fact table. There is a separate terraform to do so.
+* Once all materialized tables are deployed, we need to enable RTCE on the fact tables. There is a separate terraform to do so.
     ```sh
+    # be sure only CONFLUENT_CLOUD_API_KEY and CONFLUENT_CLOUD_API_SECRET are set
     cd IaC/rtce
     terraform apply
     ```
@@ -188,7 +206,7 @@ This approach uses the database and the Kafka connector locally and the web app 
 
     Outputs:
 
-    rtce_lightning_api_key_id = "IOGMHHDUI22T7GPE"
+    rtce_lightning_api_key_id = "IOG....E"
     rtce_lightning_api_key_secret = <sensitive>
     rtce_lightning_sa_id = "sa-r2z9987"
     rtce_c360_profile_topic_name = "fct_c360_profile"
@@ -213,18 +231,17 @@ This approach uses the database and the Kafka connector locally and the web app 
     ./scripts/set_env_from_tf.s
     ```
 
+### 3. Customers Management
 
-#### Customers Management
-
-The customers page presents a list of existing customers loaded from the database:
+The goal is to set the context of the application. The customers page presents a list of existing 10 customers loaded from the database:
 
 <figure markdown='span'>
 ![](./images/customers_page.png)
 </figure>
 
-It is possible to add a new customer with the **Add customer** button, or view, update, or delete an existing customer using the action icon.
+It is possible to add a new customer with the **Add customer** button, or view, update, or delete an existing customer using the action icon. This is not really relevant, except for beginner audiance that needs to understand change data capture.
 
-For example selecting the eye icon on James Carter brings this view:
+Select the eye icon for `James Carter` to bring this view:
 
 <figure markdown='span'>
 ![](./images/app/james_carter.png)
@@ -234,14 +251,24 @@ A customer may have 0 to n accounts.
 
 #### Accounts Management
 
-The accounts are managed from a customer edit, by adding new accounts. 
+The accounts are managed from a customer edit, by adding new accounts. Debit cards are attached to an account, transactions will occur on cards and some on accounts too.
 
-#### Use Assistant to query an existing customer
+<figure markdown='span'>
+![](./images/app/account_view.png)
+</figure>
+
+### 4. Use Assistant to query an existing customer
+
+The Flink pipelines creates fact table for customer 360 profile. We can use an AI agent to query this profile using natural language request:
 
 1. Go to Assistant page and enter in the chat:
-    ```
+    ```sh
     what is the profile of jennifer walsh?
+    # or
+    what is the current profile of Mr Carter?
     ```
+
+    It is possible to illustrate in the oMLX dashboard that the LLM is producing tokens, for the model select. The LLM model  can be changed in the .env file. You need to restart the web app.
 
 2. Here is the current state:
     ![](./images/app/walsh_profile.png)
@@ -250,13 +277,79 @@ We will add a transaction to see the change propagated to the fact tables.
 
 ***This part is showing a dedicated AI agent, defined with tools to query the Confluent Real-time context engine, exposed as MCP server, and querying the Lightning table of the fct_c360_profile topic***
 
-#### Transaction Management
+Recall the architecture of this integration looks like
 
-The transactions page presents a list of current transactions in the database:
+<figure markdown='span'>
+![](./diagrams/app/chat_rtce.drawio.png)
+</figure>
 
+
+### 5. Data Products View
+
+This page demonstrates the presentation of Flink statement lineage and metrics by considering data analytics products. 
+
+* First select the Data Products page from the right panel:
+    ![](./images/app/select_data_products.png)
+
+    *The number of statements may have evolved*
+
+* See the pipeline graph for one of the data product (e.g. c360):
+    ![](./images/app/statement_graph.png)
+
+* Users can drill down to see real-time metrics for one of the statements and the deployed SQL query:
+    ![](./images/app/statement_metrics.png)
+
+    The message in and out should be greater than 0 when there are records flowing into the topics.
+
+    The dollar amounts is an example of output of the REST API call on the Confluent billing API. This is consolidated by compute pool. So one recommendation is to have products assign to the same compute pools.
+
+
+
+### 6. Analytics Dashboard
+
+The Analytics page illustrates what can be done by directly accessing data in the Streamhouse by reaching the 'Serve' layer:
+
+1. Get the aggregation cross customers. Rather than pulling every customer row and folding it in the backend, the cross-customer aggregates are built in Flink as a **CRM analytic data product** — four small materialized tables ( `fct_crm_by_segment`, `fct_crm_by_generation`, `fct_crm_by_gender`, `fct_crm_by_country`) derived from `dim_customers`, plus the fact tables `fct_crm_summary`, and `fct_c360_profile`. The backend reads them with six simple `SELECT *` **snapshot queries** run concurrently through the `confluent-sql` driver — the aggregation work stays in Flink and only the summary rows reach the backend. This is the Streamhouse pattern: build analytics products in Flink, expose them through a plain query.
+
+    ![](./images/fct_c360_profile_db.png)
+    *This image may differ over time*
+
+    The backend also returns the elapsed time from a client point of view. A snapshot query spins up a Flink statement, so each runs in roughly 5–8s; the five run concurrently so the dashboard load is bounded by the slowest, not their sum.
+
+1. Using the first entry field, type `Carter` then click `Search`. The backend initiates a snapshot query with customer_id of Mr Carter to get the current value of his profile. This creates a batch Flink Statement, on Confluent Cloud, to get a data for a given user:
+
+    ![](./images/snap_query_carter.png)
+
+    The `Lookup` information presents the ellapse time to get the results, this is at the second level. 
+
+    The top row is also demonstrating that we can get a real-time inventory of the current Streamhouse 
+
+### 7. Lightning Table
+
+From the Analytics, we can also demonstrate the same query on Carter Profile with the new Real-time context engine, lightning query engine:
+
+<figure markdown='span'>
+![](./images/LT_execution_carter.png)
+</figure>
+
+We can see that it gets results in 227ms.
+
+The architecture of this application flow looks like:
+
+<figure markdown='span'>
+![](./diagrams/app/LT_app_flow.drawio.png)
+</figure>
+
+### 8. Transaction Management
+
+The transactions page presents a list of current the transactions in the database, and in the cdc.public.transaction topic:
+
+<figure markdown='span'>
 ![](./images/app/web_tx.png)
+</figure>
 
-Again, this is for demonstration purposes.
+Again, this is for demonstration purposes. It is possible to add one transaction, but the scenario page has built-in predefined test scenarios. So the following step can be skipped.
+
 
 * It is possible to create a transaction manually to test the updates to the fact tables. Here are some valuable data for demonstration:
 
@@ -277,69 +370,23 @@ Again, this is for demonstration purposes.
 
     ![](./images/app/walsh_profile_from_dash.png) 
 
-* To simulate a week of activity, use the **Create 200 transactions** scenario on the **Scenarios** page (see [Scenarios](#scenarios)). The Transactions page no longer has a generate button.
+### 9. Transaction Generation Scenario
 
-### Data products view
+The **Scenarios** page (sidebar entry **Scenarios**
 
-This page demonstrates the presentation of Flink statement lineage and metrics per data analytics product. 
-
-* First select the analytics product
-    ![](./images/app/select_data_products.png)
-
-* See the pipeline graph for one of the fact table:
-    ![](./images/app/statement_graph.png)
-
-* Users can drill down to see real-time metrics for one of the statements and the deployed SQL query:
-    ![](./images/app/statement_metrics.png)
-
-    The message in and out should be greater than 0 when there is record flowing into the topics.
-
-
-### Analytics Dashboard
-
-The Analytics page illustrates what can be done by directly accessing data in Kafka.
-
-1. Get the aggregation cross customers. Rather than pulling every customer row and folding it in the backend, the cross-customer aggregates are built in Flink as a **CRM analytic data product** — four small materialized tables ( `fct_crm_by_segment`, `fct_crm_by_generation`, `fct_crm_by_gender`, `fct_crm_by_country`) derived from `dim_customers`, plus the fact tables `fct_crm_summary`, and `fct_c360_profile`. The backend reads them with six simple `SELECT *` **snapshot queries** run concurrently through the `confluent-sql` driver — the aggregation work stays in Flink and only the summary rows cross the wire. This is the Streamhouse pattern: build analytics products in Flink, expose them through a plain query.
-
-    ![](./images/fct_c360_profile_db.png)
-
-    The backend also returns the elapsed time from a client point of view. A snapshot query spins up a Flink statement, so each runs in roughly 5–8s; the five run concurrently so the dashboard load is bounded by the slowest, not their sum.
-
-1. Use the snapshot query, which creates a Flink Statement, to get a data for a user:
-
-    ![](./images/snap_query_carter.png)
-
-    Same as above the query now has where condition on the customer name.
-
-1. We can do the same query with the new Real-time context engine, lightning query:
-    ![](./images/LT_execution_carter.png)
-
-    We can see that it gets results in 227ms.
-
-### Demonstrate Real-time Context Engine
-
-There is a local LLM running in the background listening on `http://localhost:7999/v1`, an OpenAI-compatible protocol. The backend runs an agent with an MCP tool defined in code, and the user interface supports chatting with the Customer 360 profile topic:
-
-![](./images/app/querying_with_chat_rtce.png)
-
-* Examples of query to ask:
-    - What is the profile of Mr Carter?
-    - what about Mrs Walsh profile?
-    - What is the current CRM metrics?
-
-
-### Scenarios
-
-The **Scenarios** page (sidebar entry **Scenarios**, route `/scenarios`; the old `/cep` URL redirects to it) groups the controlled-data scenarios of the demo in two sections. The Transactions page no longer has a generate button: transaction generation now lives here.
-
-#### Transaction generation
+<figure markdown='span'>
+![](./images/app/scenario_page.png)
+</figure>
 
 Each scenario card has a run button. While it runs the button is disabled, then the card shows the number of transactions written, a short preview, and a **View generated transactions** button that opens the full list. If no active account is available, an error message is displayed.
 
 * **Create 200 transactions:** the backend creates 200 transactions on existing accounts, timestamped from 7 days ago in 15-minute increments, inserts them in Postgres, and Debezium publishes them to the `cdc.public.transactions` topic. Use it to simulate a week of activity.
 * **Create transactions for Mr Carter:** the backend creates 20 random, realistic transactions only on James Carter's accounts and cards (same generator, restricted to his customer id), inserts them in Postgres, and Debezium publishes them to `cdc.public.transactions`. Use it to see Mr Carter's profile evolve.
 
-#### Complex Event Processing
+The dashboard analytics should present the changes.
+
+
+### 10. Complex Event Processing
 
 There are a few Flink statements with a materialized table sink that use the `MATCH_RECOGNIZE` function. To demonstrate these patterns, we need controlled data. The Complex Event Processing section of the Scenarios page offers 3 different scenarios:
 
@@ -355,7 +402,7 @@ There are a few Flink statements with a materialized table sink that use the `MA
 
     ![](./images/app/cep_spike.png)
 
-### Data Science and Ad-hoc Analytics with Jupyter Notebook
+### 11. Data Science and Ad-hoc Analytics with Jupyter Notebook
 
 The repository includes a ready-to-run Jupyter notebook at [`notebooks/c360_profile_lightning_query.ipynb`](https://github.com/jbcodeforce/streamhouse_c360_demo/blob/main/notebooks/c360_profile_lightning_query.ipynb) demonstrating how data scientists, ML engineers, and analysts can interactively query the real-time Customer 360 profile (`fct_c360_profile`) directly from Python using Confluent Cloud's **Lightning Query API** / **Real-Time Context Engine (RTCE)**.
 

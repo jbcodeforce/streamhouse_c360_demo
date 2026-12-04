@@ -1,4 +1,4 @@
-site_name: Streamhouse demonstrations 1.0.1
+site_name: Streamhouse demonstrations 1.0.2
 repo_url: https://github.com/jbcodeforce/streamhouse_c360_demo.git
 site_url: https://jbcodeforce.github.io/streamhouse_c360_demo
 copyright: Copyright &copy; 2026 Jerome Boyer
@@ -6,7 +6,7 @@ nav:
   - Introduction: index.md
   - Design: 
     - WebAPP: web_app_design.md
-    - Flink: build_flink_dsp.md
+    - Transform with Flink: build_flink_dsp.md
     - Fit for purpose: fit_for_purpose.md
   - Deployments:
     - Local CDC: local_cdc.md

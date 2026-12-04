@@ -102,6 +102,8 @@ export default function AnalyticsPage() {
 
       <ResourcesRow />
 
+      <h2 className="resources-title">Streamhouse Serving Results</h2>
+
       <CustomerLookup
         title="Customer lookup via Flink snapshot query"
         badge="Flink Statements API"
@@ -114,6 +116,7 @@ export default function AnalyticsPage() {
         }
         search={searchCustomersByName}
         getProfile={getCustomerProfile}
+        architectureImage="/snapshot_q_app_flow.drawio.png"
       />
 
       <section className="profile-dashboard">
@@ -198,6 +201,7 @@ export default function AnalyticsPage() {
           </>
         }
         searchProfiles={searchCustomerProfilesRtce}
+        architectureImage="/LT_app_flow.drawio.png"
       />
     </div>
   )
