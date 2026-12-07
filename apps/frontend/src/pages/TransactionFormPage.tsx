@@ -1,3 +1,4 @@
+import { Button, ButtonSet, Form, InlineLoading, InlineNotification, Select, SelectItem, Stack, TextInput } from '@carbon/react'
 import { useEffect, useState, type FormEvent } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { ApiError } from '../api/client'
@@ -117,113 +118,54 @@ export default function TransactionFormPage() {
     }
   }
 
-  if (loading) return <div className="status-msg">Loading…</div>
+  if (loading) return <InlineLoading description="Loading…" />
 
   return (
     <div>
       <div className="page-header">
         <h1>New transaction</h1>
       </div>
-      <form className="form" onSubmit={onSubmit} noValidate>
-        <div className="form__row">
-          <label htmlFor="account_id">Account</label>
-          <select id="account_id" value={accountId} onChange={(e) => handleAccountChange(e.target.value)}>
-            <option value="">Select an account…</option>
+      <Form className="form" onSubmit={onSubmit} noValidate>
+        <Stack gap={5}>
+          <Select id="account_id" labelText="Account" value={accountId} onChange={(e) => handleAccountChange(e.target.value)} invalid={Boolean(errors.accountId)} invalidText={errors.accountId}>
+            <SelectItem value="" text="Select an account…" />
             {accounts.map((a) => (
-              <option key={a.account_id} value={a.account_id}>
-                {a.account_number} ({a.account_type})
-              </option>
+              <SelectItem key={a.account_id} value={a.account_id} text={`${a.account_number} (${a.account_type})`} />
             ))}
-          </select>
-          {errors.accountId && <span className="field-error">{errors.accountId}</span>}
-        </div>
-
-        <div className="form__row">
-          <label htmlFor="card_id">Card</label>
-          <select
-            id="card_id"
-            value={cardId}
-            onChange={(e) => setCardId(e.target.value)}
-            disabled={!accountId}
-          >
-            <option value="">No card</option>
+          </Select>
+          <Select id="card_id" labelText="Card" value={cardId} onChange={(e) => setCardId(e.target.value)} disabled={!accountId}>
+            <SelectItem value="" text="No card" />
             {cards.map((c) => (
-              <option key={c.card_id} value={c.card_id}>
-                {maskCardNumber(c.card_number)} ({c.card_brand} {c.card_type})
-              </option>
+              <SelectItem key={c.card_id} value={c.card_id} text={`${maskCardNumber(c.card_number)} (${c.card_brand} ${c.card_type})`} />
             ))}
-          </select>
-        </div>
-
-        <div className="form__row">
-          <label htmlFor="transaction_type">Type</label>
-          <select id="transaction_type" value={transactionType} onChange={(e) => setTransactionType(e.target.value)}>
-            {TYPES.map((t) => <option key={t} value={t}>{t}</option>)}
-          </select>
-        </div>
-
-        <div className="form__row">
-          <label htmlFor="amount">Amount</label>
-          <input id="amount" type="number" step="0.01" value={amount} onChange={(e) => setAmount(e.target.value)} />
-          {errors.amount && <span className="field-error">{errors.amount}</span>}
-        </div>
-
-        <div className="form__row">
-          <label htmlFor="currency">Currency</label>
-          <select id="currency" value={currency} onChange={(e) => setCurrency(e.target.value)}>
-            {CURRENCIES.map((c) => (
-              <option key={c} value={c}>
-                {c}
-              </option>
-            ))}
-          </select>
-        </div>
-
-        <div className="form__row">
-          <label htmlFor="channel">Channel</label>
-          <select id="channel" value={channel} onChange={(e) => setChannel(e.target.value)}>
-            {CHANNELS.map((c) => <option key={c} value={c}>{c}</option>)}
-          </select>
-        </div>
-
-        <div className="form__row">
-          <label htmlFor="description">Description</label>
-          <input id="description" value={description} onChange={(e) => setDescription(e.target.value)} />
-        </div>
-
-        <div className="form__row">
-          <label htmlFor="merchant_name">Merchant</label>
-          <input id="merchant_name" value={merchantName} onChange={(e) => setMerchantName(e.target.value)} />
-        </div>
-
-        <div className="form__row">
-          <label htmlFor="merchant_category">Merchant category</label>
-          <input id="merchant_category" value={merchantCategory} onChange={(e) => setMerchantCategory(e.target.value)} />
-        </div>
-
-        <div className="form__row">
-          <label htmlFor="merchant_city">Merchant city</label>
-          <input id="merchant_city" value={merchantCity} onChange={(e) => setMerchantCity(e.target.value)} />
-        </div>
-
-        <div className="form__row">
-          <label htmlFor="merchant_state">Merchant state</label>
-          <input id="merchant_state" value={merchantState} onChange={(e) => setMerchantState(e.target.value)} />
-        </div>
-
-        <div className="form__row">
-          <label htmlFor="status">Status</label>
-          <select id="status" value={status} onChange={(e) => setStatus(e.target.value)}>
-            {STATUSES.map((s) => <option key={s} value={s}>{s}</option>)}
-          </select>
-        </div>
-
-        {submitError && <div className="form__error">{submitError}</div>}
-        <div className="form__actions">
-          <button type="submit" className="btn">Save</button>
-          <button type="button" className="btn btn--secondary" onClick={() => navigate('/transactions')}>Cancel</button>
-        </div>
-      </form>
+          </Select>
+          <Select id="transaction_type" labelText="Type" value={transactionType} onChange={(e) => setTransactionType(e.target.value)}>
+            {TYPES.map((v) => <SelectItem key={v} value={v} text={v} />)}
+          </Select>
+          <TextInput id="amount" labelText="Amount" type="number" step="0.01" value={amount} onChange={(e) => setAmount(e.target.value)} invalid={Boolean(errors.amount)} invalidText={errors.amount} />
+          <Select id="currency" labelText="Currency" value={currency} onChange={(e) => setCurrency(e.target.value)}>
+            {CURRENCIES.map((v) => <SelectItem key={v} value={v} text={v} />)}
+          </Select>
+          <Select id="channel" labelText="Channel" value={channel} onChange={(e) => setChannel(e.target.value)}>
+            {CHANNELS.map((v) => <SelectItem key={v} value={v} text={v} />)}
+          </Select>
+          <TextInput id="description" labelText="Description" value={description} onChange={(e) => setDescription(e.target.value)} />
+          <TextInput id="merchant_name" labelText="Merchant" value={merchantName} onChange={(e) => setMerchantName(e.target.value)} />
+          <TextInput id="merchant_category" labelText="Merchant category" value={merchantCategory} onChange={(e) => setMerchantCategory(e.target.value)} />
+          <TextInput id="merchant_city" labelText="Merchant city" value={merchantCity} onChange={(e) => setMerchantCity(e.target.value)} />
+          <TextInput id="merchant_state" labelText="Merchant state" value={merchantState} onChange={(e) => setMerchantState(e.target.value)} />
+          <Select id="status" labelText="Status" value={status} onChange={(e) => setStatus(e.target.value)}>
+            {STATUSES.map((v) => <SelectItem key={v} value={v} text={v} />)}
+          </Select>
+          {submitError && (
+            <InlineNotification kind="error" title="Error" subtitle={submitError} hideCloseButton lowContrast />
+          )}
+          <ButtonSet>
+            <Button type="button" kind="secondary" onClick={() => navigate('/transactions')}>Cancel</Button>
+            <Button type="submit">Save</Button>
+          </ButtonSet>
+        </Stack>
+      </Form>
     </div>
   )
 }

@@ -1,3 +1,7 @@
+import {
+  Button, InlineLoading, InlineNotification, Table, TableBody, TableCell, TableHead,
+  TableHeader, TableRow, Tag, Tile,
+} from '@carbon/react'
 import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { ApiError } from '../api/client'
@@ -11,6 +15,7 @@ import {
 } from '../api/transactions'
 import type { ScenarioDefinition, ScenarioResult } from '../types/scenario'
 import type { StreamStatus, Transaction } from '../types/transaction'
+import '../styles/pages.css'
 
 // James Carter (see apps/backend/customers/data/customers.csv)
 const CARTER_CUSTOMER_ID = '00000000-0000-0000-0000-ef1234567890'
@@ -18,10 +23,14 @@ const CARTER_TRANSACTION_COUNT = 20
 const INLINE_PREVIEW_ROWS = 5
 
 // Map pattern name to a colour accent for the pattern card
-function patternAccent(pattern: string): { border: string; dot: string; label: string } {
-  if (pattern.includes('fraud'))    return { border: '#fca5a5', dot: '#dc2626', label: 'Fraud' }
-  if (pattern.includes('smb'))      return { border: '#fcd34d', dot: '#d97706', label: 'Anomaly' }
-  return                                   { border: '#86efac', dot: '#16a34a', label: 'Loyalty' }
+function patternAccent(pattern: string): { dot: string; label: string } {
+  if (pattern.includes('fraud'))    return { dot: 'var(--cds-support-error)', label: 'Fraud' }
+  if (pattern.includes('smb'))      return { dot: 'var(--cds-support-warning)', label: 'Anomaly' }
+  return                                   { dot: 'var(--cds-support-success)', label: 'Loyalty' }
+}
+
+function TypeTag({ type }: { type: string }) {
+  return <Tag type={type.toLowerCase() === 'debit' ? 'red' : 'green'} size="sm">{type}</Tag>
 }
 
 interface GenerationScenarioProps {
@@ -51,78 +60,72 @@ function GenerationScenario({ title, description, buttonLabel, options }: Genera
   }
 
   return (
-    <section className="cep-detail scenario-card" aria-label={title}>
-      <div className="cep-detail__head">
+    <Tile className="c360-scenario" aria-label={title} role="region">
+      <div className="c360-detail__head">
         <div>
-          <h3 className="cep-detail__title">{title}</h3>
-          <p className="cep-detail__desc">{description}</p>
+          <h3 className="c360-detail__title">{title}</h3>
+          <p className="c360-detail__desc">{description}</p>
         </div>
-        <button
-          className="btn"
-          onClick={() => void run()}
-          disabled={running}
-          style={{ flexShrink: 0 }}
-        >
+        <Button onClick={() => void run()} disabled={running}>
           {running ? 'Generating…' : buttonLabel}
-        </button>
+        </Button>
       </div>
 
-      {error && <div className="status-msg status-msg--error">{error}</div>}
+      {error && <InlineNotification kind="error" title="Error" subtitle={error} hideCloseButton lowContrast />}
 
       {generated && (
-        <div className="cep-result">
-          <div className="cep-result__meta">
-            <span className="source-pill source-pill--live">created</span>
-            <span className="analytics-meta__ts">
+        <div className="c360-result">
+          <div className="c360-result__meta">
+            <Tag type="green">created</Tag>
+            <span className="c360-muted">
               {generated.length} transaction{generated.length !== 1 ? 's' : ''} written
             </span>
-            <button
-              className="btn btn--secondary"
+            <Button
+              kind="tertiary"
+              size="sm"
               onClick={() => navigate('/transactions/generated', { state: { transactions: generated } })}
             >
               View generated transactions
-            </button>
+            </Button>
           </div>
           {generated.length > 0 && (
-            <table className="table" style={{ marginTop: 12 }}>
-              <thead>
-                <tr>
-                  <th>Type</th>
-                  <th>Amount</th>
-                  <th>Merchant</th>
-                  <th>Category</th>
-                  <th>Time</th>
-                </tr>
-              </thead>
-              <tbody>
+            <Table size="sm">
+              <TableHead>
+                <TableRow>
+                  <TableHeader>Type</TableHeader>
+                  <TableHeader>Amount</TableHeader>
+                  <TableHeader>Merchant</TableHeader>
+                  <TableHeader>Category</TableHeader>
+                  <TableHeader>Time</TableHeader>
+                </TableRow>
+              </TableHead>
+              <TableBody>
                 {generated.slice(0, INLINE_PREVIEW_ROWS).map((t) => (
-                  <tr key={t.transaction_id}>
-                    <td>
-                      <span className={`cep-type cep-type--${t.transaction_type.toLowerCase()}`}>
-                        {t.transaction_type}
-                      </span>
-                    </td>
-                    <td style={{ fontVariantNumeric: 'tabular-nums', fontWeight: 600 }}>
+                  <TableRow key={t.transaction_id}>
+                    <TableCell>
+                      <TypeTag type={t.transaction_type} />
+                    </TableCell>
+                    <TableCell style={{ fontVariantNumeric: 'tabular-nums', fontWeight: 600 }}>
                       ${t.amount.toFixed(2)}
-                    </td>
-                    <td>{t.merchant_name ?? '—'}</td>
-                    <td>{t.merchant_category ?? '—'}</td>
-                    <td style={{ fontVariantNumeric: 'tabular-nums' }}>
+                    </TableCell>
+                    <TableCell>{t.merchant_name ?? '—'}</TableCell>
+                    <TableCell>{t.merchant_category ?? '—'}</TableCell>
+                    <TableCell style={{ fontVariantNumeric: 'tabular-nums' }}>
                       {t.transacted_at ? new Date(t.transacted_at).toLocaleTimeString() : '—'}
-                    </td>
-                  </tr>
+                    </TableCell>
+                  </TableRow>
                 ))}
-              </tbody>
-            </table>
+              </TableBody>
+            </Table>
           )}
           {generated.length > INLINE_PREVIEW_ROWS && (
-            <p className="page-subtitle">
+            <p className="c360-subtitle">
               Showing the first {INLINE_PREVIEW_ROWS} of {generated.length} transactions.
             </p>
           )}
         </div>
       )}
-    </section>
+    </Tile>
   )
 }
 
@@ -163,37 +166,36 @@ function ContinuousScenario() {
 
   const title = 'Run continuous transactions'
   return (
-    <section className="cep-detail scenario-card" aria-label={title}>
-      <div className="cep-detail__head">
+    <Tile className="c360-scenario" aria-label={title} role="region">
+      <div className="c360-detail__head">
         <div>
-          <h3 className="cep-detail__title">{title}</h3>
-          <p className="cep-detail__desc">
+          <h3 className="c360-detail__title">{title}</h3>
+          <p className="c360-detail__desc">
             Keep writing new realistic transactions at a steady pace, timestamped now,
             across all active accounts and cards, until you stop it.
           </p>
         </div>
-        <button
-          className={running ? 'btn btn--secondary' : 'btn'}
+        <Button
+          kind={running ? 'secondary' : 'primary'}
           onClick={() => void toggle()}
           disabled={busy}
-          style={{ flexShrink: 0 }}
         >
           {running ? 'Stop continuous transactions' : 'Start continuous transactions'}
-        </button>
+        </Button>
       </div>
 
-      {error && <div className="status-msg status-msg--error">{error}</div>}
+      {error && <InlineNotification kind="error" title="Error" subtitle={error} hideCloseButton lowContrast />}
       {status?.last_error && (
-        <div className="status-msg status-msg--error">{status.last_error}</div>
+        <InlineNotification kind="error" title="Error" subtitle={status.last_error} hideCloseButton lowContrast />
       )}
 
       {status && (running || status.generated > 0) && (
-        <div className="cep-result">
-          <div className="cep-result__meta">
-            <span className={`source-pill${running ? ' source-pill--live' : ''}`}>
+        <div className="c360-result">
+          <div className="c360-result__meta">
+            <Tag type={running ? 'green' : 'gray'}>
               {running ? 'running' : 'stopped'}
-            </span>
-            <span className="analytics-meta__ts">
+            </Tag>
+            <span className="c360-muted">
               {status.generated} transaction{status.generated !== 1 ? 's' : ''} written
               {status.last_transaction_at &&
                 ` — last at ${new Date(status.last_transaction_at).toLocaleTimeString()}`}
@@ -201,7 +203,7 @@ function ContinuousScenario() {
           </div>
         </div>
       )}
-    </section>
+    </Tile>
   )
 }
 
@@ -250,15 +252,15 @@ export default function ScenariosPage() {
       <div className="page-header">
         <div>
           <h1 style={{ margin: 0 }}>Scenarios</h1>
-          <p className="page-subtitle">
+          <p className="c360-subtitle">
             Run demo scenarios: generate realistic transaction traffic, or trigger a Flink
             complex event processing pattern and watch it detect the event sequence in real time.
           </p>
         </div>
       </div>
 
-      <div className="scenarios-section scenarios-section--generation">
-      <h2 className="scenarios-section__title">Transaction generation</h2>
+      <div className="c360-section-box c360-section-box--generation">
+      <h2 className="c360-section-box__title">Transaction generation</h2>
       <GenerationScenario
         title="Create 200 transactions"
         description="Generate a batch of 200 random realistic transactions across all active accounts and cards."
@@ -273,35 +275,36 @@ export default function ScenariosPage() {
       <ContinuousScenario />
       </div>
 
-      <div className="scenarios-section scenarios-section--cep">
-      <h2 className="scenarios-section__title">Complex Event Processing</h2>
-      <p className="page-subtitle scenarios-section__intro">
-        Three <code>MATCH_RECOGNIZE</code> patterns — trigger a scenario and watch Flink
+      <div className="c360-section-box c360-section-box--cep">
+      <h2 className="c360-section-box__title">Complex Event Processing</h2>
+      <p className="c360-subtitle c360-section-box__intro">
+        Three <code className="c360-code">MATCH_RECOGNIZE</code> patterns — trigger a scenario and watch Flink
         detect the event sequence in real time.
       </p>
 
-      {loading && <div className="status-msg">Loading scenarios…</div>}
-      {loadError && <div className="status-msg status-msg--error">{loadError}</div>}
+      {loading && <InlineLoading description="Loading scenarios…" />}
+      {loadError && <InlineNotification kind="error" title="Error" subtitle={loadError} hideCloseButton lowContrast />}
 
       {!loading && !loadError && (
         <>
           {/* Pattern cards */}
-          <div className="cep-cards">
+          <div className="c360-pattern-cards">
             {scenarios.map((sc) => {
               const accent = patternAccent(sc.pattern)
               const isActive = selected?.scenario_id === sc.scenario_id
               return (
                 <button
                   key={sc.scenario_id}
-                  className={`cep-card${isActive ? ' cep-card--active' : ''}`}
-                  style={{ borderColor: isActive ? accent.border : undefined }}
+                  type="button"
+                  className={`c360-pattern${isActive ? ' c360-pattern--active' : ''}`}
+                  style={{ borderColor: isActive ? accent.dot : undefined }}
                   onClick={() => selectScenario(sc)}
                 >
-                  <div className="cep-card__dot" style={{ background: accent.dot }} />
-                  <div className="cep-card__body">
-                    <div className="cep-card__label">{accent.label}</div>
-                    <div className="cep-card__title">{sc.label}</div>
-                    <div className="cep-card__pattern"><code>{sc.pattern}</code></div>
+                  <div className="c360-pattern__dot" style={{ background: accent.dot }} />
+                  <div>
+                    <div className="c360-pattern__label">{accent.label}</div>
+                    <div className="c360-pattern__title">{sc.label}</div>
+                    <div><code className="c360-code">{sc.pattern}</code></div>
                   </div>
                 </button>
               )
@@ -310,73 +313,64 @@ export default function ScenariosPage() {
 
           {/* Detail panel */}
           {selected && (
-            <div className="cep-detail">
-              <div className="cep-detail__head">
+            <Tile>
+              <div className="c360-detail__head">
                 <div>
-                  <h2 className="cep-detail__title">{selected.label}</h2>
-                  <p className="cep-detail__desc">{selected.description}</p>
+                  <h2 className="c360-detail__title">{selected.label}</h2>
+                  <p className="c360-detail__desc">{selected.description}</p>
                 </div>
-                <button
-                  className="btn"
-                  onClick={() => void trigger()}
-                  disabled={running}
-                  style={{ flexShrink: 0 }}
-                >
+                <Button onClick={() => void trigger()} disabled={running}>
                   {running ? 'Running…' : 'Trigger Scenario'}
-                </button>
+                </Button>
               </div>
 
-              {error && <div className="status-msg status-msg--error">{error}</div>}
+              {error && <InlineNotification kind="error" title="Error" subtitle={error} hideCloseButton lowContrast />}
 
               {result && (
-                <div className="cep-result">
-                  <div className="cep-result__meta">
-                    <span className="source-pill source-pill--live">injected</span>
-                    <span className="analytics-meta__ts">
+                <div className="c360-result">
+                  <div className="c360-result__meta">
+                    <Tag type="green">injected</Tag>
+                    <span className="c360-muted">
                       {new Date(result.triggered_at).toLocaleTimeString()} —{' '}
                       {result.transactions.length} transaction
                       {result.transactions.length !== 1 ? 's' : ''} written
                     </span>
                   </div>
-                  <table className="table" style={{ marginTop: 12 }}>
-                    <thead>
-                      <tr>
-                        <th>Type</th>
-                        <th>Amount</th>
-                        <th>Merchant</th>
-                        <th>Category</th>
-                        <th>Channel</th>
-                        <th>Time</th>
-                      </tr>
-                    </thead>
-                    <tbody>
+                  <Table size="sm">
+                    <TableHead>
+                      <TableRow>
+                        <TableHeader>Type</TableHeader>
+                        <TableHeader>Amount</TableHeader>
+                        <TableHeader>Merchant</TableHeader>
+                        <TableHeader>Category</TableHeader>
+                        <TableHeader>Channel</TableHeader>
+                        <TableHeader>Time</TableHeader>
+                      </TableRow>
+                    </TableHead>
+                    <TableBody>
                       {result.transactions.map((t) => (
-                        <tr key={t.transaction_id}>
-                          <td>
-                            <span
-                              className={`cep-type cep-type--${t.transaction_type.toLowerCase()}`}
-                            >
-                              {t.transaction_type}
-                            </span>
-                          </td>
-                          <td style={{ fontVariantNumeric: 'tabular-nums', fontWeight: 600 }}>
+                        <TableRow key={t.transaction_id}>
+                          <TableCell>
+                            <TypeTag type={t.transaction_type} />
+                          </TableCell>
+                          <TableCell style={{ fontVariantNumeric: 'tabular-nums', fontWeight: 600 }}>
                             ${t.amount.toFixed(2)}
-                          </td>
-                          <td>{t.merchant_name ?? '—'}</td>
-                          <td>{t.merchant_category ?? '—'}</td>
-                          <td>{t.channel ?? '—'}</td>
-                          <td style={{ fontVariantNumeric: 'tabular-nums' }}>
+                          </TableCell>
+                          <TableCell>{t.merchant_name ?? '—'}</TableCell>
+                          <TableCell>{t.merchant_category ?? '—'}</TableCell>
+                          <TableCell>{t.channel ?? '—'}</TableCell>
+                          <TableCell style={{ fontVariantNumeric: 'tabular-nums' }}>
                             {t.transacted_at
                               ? new Date(t.transacted_at).toLocaleTimeString()
                               : '—'}
-                          </td>
-                        </tr>
+                          </TableCell>
+                        </TableRow>
                       ))}
-                    </tbody>
-                  </table>
+                    </TableBody>
+                  </Table>
                 </div>
               )}
-            </div>
+            </Tile>
           )}
         </>
       )}

@@ -22,45 +22,45 @@ function renderNode(overrides: Partial<StatementNodeData> = {}): HTMLElement {
   }
   const props = { data } as unknown as NodeProps
   const { container } = render(<StatementNode {...props} />)
-  return container.querySelector('.statement-node') as HTMLElement
+  return container.querySelector('.c360-node') as HTMLElement
 }
 
 describe('StatementNode statusClass', () => {
   it('colors a RUNNING statement green', () => {
     expect(renderNode({ phase: 'RUNNING', lagging: false }).className).toContain(
-      'statement-node--running',
+      'c360-node--running',
     )
   })
 
   it('colors a lagging RUNNING statement amber', () => {
     const cls = renderNode({ phase: 'RUNNING', lagging: true }).className
-    expect(cls).toContain('statement-node--lagging')
-    expect(cls).not.toContain('statement-node--running')
+    expect(cls).toContain('c360-node--lagging')
+    expect(cls).not.toContain('c360-node--running')
   })
 
   it('colors a DEGRADED statement amber', () => {
-    expect(renderNode({ phase: 'DEGRADED' }).className).toContain('statement-node--lagging')
+    expect(renderNode({ phase: 'DEGRADED' }).className).toContain('c360-node--lagging')
   })
 
   it('colors FAILED and STOPPED statements red', () => {
     for (const phase of ['FAILED', 'STOPPED'] as Phase[]) {
-      expect(renderNode({ phase }).className).toContain('statement-node--failed')
+      expect(renderNode({ phase }).className).toContain('c360-node--failed')
     }
   })
 
   it('colors UNKNOWN and PENDING statements grey', () => {
     for (const phase of ['UNKNOWN', 'PENDING'] as Phase[]) {
-      expect(renderNode({ phase }).className).toContain('statement-node--unknown')
+      expect(renderNode({ phase }).className).toContain('c360-node--unknown')
     }
   })
 
   it('renders source nodes neutral regardless of phase', () => {
     const cls = renderNode({ nodeType: 'source', phase: 'RUNNING' }).className
-    expect(cls).toContain('statement-node--neutral')
-    expect(cls).not.toContain('statement-node--running')
+    expect(cls).toContain('c360-node--neutral')
+    expect(cls).not.toContain('c360-node--running')
   })
 
   it('adds the product accent class when is_product is set', () => {
-    expect(renderNode({ is_product: true }).className).toContain('statement-node--product')
+    expect(renderNode({ is_product: true }).className).toContain('c360-node--product')
   })
 })

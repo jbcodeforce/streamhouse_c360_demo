@@ -1,4 +1,9 @@
-import { Eye, Pencil, Ban, CreditCard } from 'lucide-react'
+import { Misuse, Edit, View, Wallet } from '@carbon/icons-react'
+import {
+  Button, InlineLoading, InlineNotification, StructuredListBody, StructuredListCell,
+  StructuredListRow, StructuredListWrapper, Table, TableBody, TableCell, TableHead,
+  TableHeader, TableRow, Tag,
+} from '@carbon/react'
 import { useEffect, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import ConfirmDialog from '../components/ConfirmDialog'
@@ -10,6 +15,7 @@ import { formatCurrency } from '../lib/format'
 import type { Customer } from '../types/customer'
 import type { Account } from '../types/account'
 import type { CardCreate } from '../types/card'
+import '../styles/accounts.css'
 
 const FIELDS: [keyof Customer, string][] = [
   ['first_name', 'First name'],
@@ -107,78 +113,85 @@ export default function CustomerDetailPage() {
     setCreatingCard(null)
   }
 
-  if (loading) return <div className="status-msg">Loading…</div>
-  if (error) return <div className="status-msg status-msg--error">{error}</div>
+  if (loading) return <InlineLoading description="Loading…" />
+  if (error) return <InlineNotification kind="error" title="Error" subtitle={error} hideCloseButton lowContrast />
   if (!customer) return null
 
   return (
     <div className="detail">
       <div className="page-header">
         <h1>{customer.first_name} {customer.last_name}</h1>
-        <div style={{ display: 'flex', gap: 10 }}>
-          <Link to={`/customers/${customer.customer_id}/edit`} className="btn">Edit</Link>
-          <Link to="/customers" className="btn btn--secondary">Back</Link>
+        <div className="detail-actions">
+          <Button as={Link} to={`/customers/${customer.customer_id}/edit`}>Edit</Button>
+          <Button as={Link} to="/customers" kind="secondary">Back</Button>
         </div>
       </div>
-      <dl>
-        {FIELDS.map(([key, label]) => (
-          <div key={key} style={{ display: 'contents' }}>
-            <dt>{label}</dt>
-            <dd>{display(key, customer[key])}</dd>
-          </div>
-        ))}
-      </dl>
+      <StructuredListWrapper isCondensed className="detail-fields" aria-label="Customer details">
+        <StructuredListBody>
+          {FIELDS.map(([key, label]) => (
+            <StructuredListRow key={key}>
+              <StructuredListCell>{label}</StructuredListCell>
+              <StructuredListCell>{display(key, customer[key])}</StructuredListCell>
+            </StructuredListRow>
+          ))}
+        </StructuredListBody>
+      </StructuredListWrapper>
 
-      <div className="page-header" style={{ marginTop: 32 }}>
-        <h2 style={{ margin: 0 }}>Accounts</h2>
-        <Link to={`/accounts/new?customer_id=${customer.customer_id}`} className="btn">Add account</Link>
+      <div className="page-header detail-section-header">
+        <h2>Accounts</h2>
+        <Button as={Link} to={`/accounts/new?customer_id=${customer.customer_id}`}>Add account</Button>
       </div>
 
-      {accountsError && <div className="status-msg status-msg--error">{accountsError}</div>}
+      {accountsError && (
+        <InlineNotification kind="error" title="Error" subtitle={accountsError} hideCloseButton lowContrast />
+      )}
 
-      <table className="table">
-        <thead>
-          <tr>
-            <th>Account #</th><th>Type</th><th>Balance</th><th>Status</th><th>Actions</th>
-          </tr>
-        </thead>
-        <tbody>
+      <Table>
+        <TableHead>
+          <TableRow>
+            {['Account #', 'Type', 'Balance', 'Status', 'Actions'].map((h) => <TableHeader key={h}>{h}</TableHeader>)}
+          </TableRow>
+        </TableHead>
+        <TableBody>
           {accounts.map((a) => (
-            <tr key={a.account_id}>
-              <td>{a.account_number}</td>
-              <td>{a.account_type}</td>
-              <td>{a.balance ?? 0} {a.currency ?? ''}</td>
-              <td>{a.status ?? '—'}</td>
-              <td>
+            <TableRow key={a.account_id}>
+              <TableCell>{a.account_number}</TableCell>
+              <TableCell>{a.account_type}</TableCell>
+              <TableCell>{a.balance ?? 0} {a.currency ?? ''}</TableCell>
+              <TableCell>{a.status ? <Tag size="sm" type={a.status === 'ACTIVE' ? 'green' : a.status === 'CLOSED' ? 'gray' : 'blue'}>{a.status}</Tag> : '—'}</TableCell>
+              <TableCell>
                 <div className="row-actions">
-                  <button className="icon-btn" aria-label="View" onClick={() => navigate(`/accounts/${a.account_id}`)}><Eye size={18} /></button>
-                  <button className="icon-btn" aria-label="Edit" onClick={() => navigate(`/accounts/${a.account_id}/edit`)}><Pencil size={18} /></button>
-                  <button
-                    className="icon-btn icon-btn--danger"
-                    aria-label="Close"
+                  <Button hasIconOnly kind="ghost" size="sm" renderIcon={View} iconDescription="View" tooltipPosition="left" onClick={() => navigate(`/accounts/${a.account_id}`)} />
+                  <Button hasIconOnly kind="ghost" size="sm" renderIcon={Edit} iconDescription="Edit" tooltipPosition="left" onClick={() => navigate(`/accounts/${a.account_id}/edit`)} />
+                  <Button
+                    hasIconOnly
+                    kind="danger--ghost"
+                    size="sm"
+                    renderIcon={Misuse}
+                    iconDescription="Close"
+                    tooltipPosition="left"
                     disabled={a.status === 'CLOSED'}
                     onClick={() => setPendingClose(a)}
-                  >
-                    <Ban size={18} />
-                  </button>
-                  <button
-                    className="icon-btn"
-                    aria-label="Create card"
-                    title="Create a card for this account"
-                    disabled={a.status === 'CLOSED'}
+                  />
+                  <Button
+                    hasIconOnly
+                    kind="ghost"
+                    size="sm"
+                    renderIcon={Wallet}
+                    iconDescription="Create card"
+                    tooltipPosition="left"
+                    disabled={a.status === 'CLOSED' || creatingCard === a.account_id}
                     onClick={() => handleCreateCard(a.account_id)}
-                  >
-                    <CreditCard size={18} />
-                  </button>
+                  />
                 </div>
-              </td>
-            </tr>
+              </TableCell>
+            </TableRow>
           ))}
           {accounts.length === 0 && (
-            <tr><td colSpan={5} className="status-msg">No accounts yet.</td></tr>
+            <TableRow><TableCell colSpan={5}>No accounts yet.</TableCell></TableRow>
           )}
-        </tbody>
-      </table>
+        </TableBody>
+      </Table>
 
       <ConfirmDialog
         open={pendingClose !== null}

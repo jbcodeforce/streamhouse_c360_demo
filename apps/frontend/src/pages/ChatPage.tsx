@@ -1,8 +1,10 @@
 import { useEffect, useRef, useState } from 'react'
-import { Bot, Network, RotateCcw, Send, X } from 'lucide-react'
+import { Bot, NetworkOverlay, Reset, SendAlt } from '@carbon/icons-react'
+import { Button, Modal, TextInput } from '@carbon/react'
 import { ApiError } from '../api/client'
 import { getChatWelcome, resetChatSession, sendChatMessage } from '../api/chat'
 import type { ChatMessage } from '../types/chat'
+import '../styles/pages.css'
 
 /** A rendered message; `error` marks a failed turn (shown but not sent as history). */
 type DisplayMessage = ChatMessage & { error?: boolean }
@@ -84,116 +86,110 @@ export default function ChatPage() {
   }
 
   return (
-    <div className="chat-page">
+    <div>
       <div className="page-header">
         <div>
           <h1>Assistant</h1>
-          <p className="page-subtitle">
+          <p className="c360-subtitle">
             Ask questions about your customer 360 data in natural language.
           </p>
         </div>
-        <div className="chat-session">
+        <div className="c360-chat-session">
           {sessionId && (
             <>
-              <span className="chat-session__label">Session</span>
-              <code className="chat-session__id" title={sessionId}>{sessionId}</code>
+              <span className="c360-chat-session__label">Session</span>
+              <code className="c360-chat-session__id" title={sessionId}>{sessionId}</code>
             </>
           )}
-          <button
+          <Button
             type="button"
-            className="btn btn--secondary btn--icon chat-session__reset"
+            kind="tertiary"
+            size="md"
+            renderIcon={Reset}
             onClick={() => void handleReset()}
             disabled={sending || (!sessionId && messages.length === 0)}
           >
-            <RotateCcw size={14} /> Reset
-          </button>
-          <button
+            Reset
+          </Button>
+          <Button
             type="button"
-            className="btn btn--secondary btn--icon chat-session__reset"
+            kind="tertiary"
+            size="md"
+            renderIcon={NetworkOverlay}
             onClick={() => setArchOpen(true)}
           >
-            <Network size={14} /> Architecture
-          </button>
+            Architecture
+          </Button>
         </div>
       </div>
 
       {archOpen && (
-        <div className="dialog-backdrop" onClick={() => setArchOpen(false)}>
-          <div
-            className="dialog dialog--wide"
-            role="dialog"
-            aria-modal="true"
-            aria-label="Integration architecture"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="dialog__header">
-              <h2 style={{ margin: 0 }}>Integration architecture</h2>
-              <button
-                type="button"
-                className="btn btn--secondary btn--icon"
-                onClick={() => setArchOpen(false)}
-                aria-label="Close"
-              >
-                <X size={14} />
-              </button>
-            </div>
-            <img
-              className="dialog__image"
-              src="/chat_rtce.drawio.png"
-              alt="Real-time context engine integration architecture"
-            />
-          </div>
-        </div>
+        <Modal
+          open
+          passiveModal
+          size="lg"
+          modalHeading="Integration architecture"
+          aria-label="Integration architecture"
+          closeButtonLabel="Close"
+          onRequestClose={() => setArchOpen(false)}
+        >
+          <img
+            className="c360-modal-image"
+            src="/chat_rtce.drawio.png"
+            alt="Real-time context engine integration architecture"
+          />
+        </Modal>
       )}
 
-      <div className="chat-panel">
-        <div className="chat-panel__scroll" ref={scrollRef}>
+      <div className="c360-chat">
+        <div className="c360-chat__scroll" ref={scrollRef}>
           {messages.length === 0 ? (
-            <div className="chat-empty">
-              <div className="chat-empty__icon">
-                <Bot size={28} />
+            <div className="c360-chat__empty">
+              <div className="c360-chat__empty-icon">
+                <Bot size={32} />
               </div>
-              <h2 className="chat-empty__greeting">{greeting ?? 'Hi there'}</h2>
-              <p className="chat-empty__desc">
+              <h2 className="c360-chat__greeting">{greeting ?? 'Hi there'}</h2>
+              <p className="c360-chat__desc">
                 Ask about your customers and accounts. Answers draw on the real-time
                 C360 profile data.
               </p>
             </div>
           ) : (
-            <ul className="chat-messages">
+            <ul className="c360-msgs">
               {messages.map((m, i) => (
-                <li key={i} className={`chat-msg chat-msg--${m.role}`}>
-                  <div className={`chat-msg__bubble${m.error ? ' chat-msg__bubble--error' : ''}`}>
+                <li key={i} className={`c360-msg c360-msg--${m.role}`}>
+                  <div className={`c360-msg__bubble${m.error ? ' c360-msg__bubble--error' : ''}`}>
                     {m.content}
                   </div>
                 </li>
               ))}
               {sending && (
-                <li className="chat-msg chat-msg--assistant">
-                  <div className="chat-msg__bubble chat-msg__bubble--thinking">Thinking…</div>
+                <li className="c360-msg c360-msg--assistant">
+                  <div className="c360-msg__bubble c360-msg__bubble--thinking">Thinking…</div>
                 </li>
               )}
             </ul>
           )}
         </div>
 
-        <form className="chat-composer" onSubmit={handleSubmit}>
-          <input
-            className="chat-composer__input"
+        <form className="c360-composer" onSubmit={handleSubmit}>
+          <TextInput
+            id="chat-message"
+            labelText="Message"
+            hideLabel
             placeholder="Ask a question about your customers…"
             value={input}
             onChange={(e) => setInput(e.target.value)}
             disabled={sending}
-            aria-label="Message"
           />
-          <button
+          <Button
             type="submit"
-            className="chat-composer__send"
+            hasIconOnly
+            renderIcon={SendAlt}
+            iconDescription="Send"
+            tooltipPosition="left"
             disabled={sending || !input.trim()}
-            aria-label="Send"
-          >
-            <Send size={18} />
-          </button>
+          />
         </form>
       </div>
     </div>

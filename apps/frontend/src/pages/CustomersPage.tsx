@@ -1,11 +1,19 @@
-import { Eye, Pencil, Trash2 } from 'lucide-react'
+import { Add, Edit, TrashCan, View } from '@carbon/icons-react'
+import {
+  Button, InlineLoading, InlineNotification, Table, TableBody, TableCell, TableHead,
+  TableHeader, TableRow,
+} from '@carbon/react'
 import { useEffect, useState } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { useNavigate } from 'react-router-dom'
 import ConfirmDialog from '../components/ConfirmDialog'
 import { ApiError } from '../api/client'
 import { deleteCustomer, listCustomers } from '../api/customers'
 import { formatCurrency } from '../lib/format'
 import type { Customer } from '../types/customer'
+
+const HEADERS = [
+  'Name', 'Email', 'Phone', 'Segment', 'Status', 'Yearly income', 'Credit score', 'Actions',
+]
 
 export default function CustomersPage() {
   const navigate = useNavigate()
@@ -46,44 +54,43 @@ export default function CustomersPage() {
     <div>
       <div className="page-header">
         <h1>Customers</h1>
-        <Link to="/customers/new" className="btn">Add customer</Link>
+        <Button renderIcon={Add} onClick={() => navigate('/customers/new')}>Add customer</Button>
       </div>
 
-      {loading && <div className="status-msg">Loading…</div>}
-      {error && <div className="status-msg status-msg--error">{error}</div>}
+      {loading && <InlineLoading description="Loading…" />}
+      {error && <InlineNotification kind="error" title="Error" subtitle={error} hideCloseButton lowContrast />}
 
       {!loading && !error && (
-        <table className="table">
-          <thead>
-            <tr>
-              <th>Name</th><th>Email</th><th>Phone</th><th>Segment</th><th>Status</th>
-              <th>Yearly income</th><th>Credit score</th><th>Actions</th>
-            </tr>
-          </thead>
-          <tbody>
+        <Table>
+          <TableHead>
+            <TableRow>
+              {HEADERS.map((h) => <TableHeader key={h}>{h}</TableHeader>)}
+            </TableRow>
+          </TableHead>
+          <TableBody>
             {customers.map((c) => (
-              <tr key={c.customer_id}>
-                <td>{c.first_name} {c.last_name}</td>
-                <td>{c.email}</td>
-                <td>{c.phone ?? '—'}</td>
-                <td>{c.segment ?? '—'}</td>
-                <td>{c.status ?? '—'}</td>
-                <td>{c.yearly_income != null ? formatCurrency(Number(c.yearly_income)) : '—'}</td>
-                <td>{c.credit_score ?? '—'}</td>
-                <td>
+              <TableRow key={c.customer_id}>
+                <TableCell>{c.first_name} {c.last_name}</TableCell>
+                <TableCell>{c.email}</TableCell>
+                <TableCell>{c.phone ?? '—'}</TableCell>
+                <TableCell>{c.segment ?? '—'}</TableCell>
+                <TableCell>{c.status ?? '—'}</TableCell>
+                <TableCell>{c.yearly_income != null ? formatCurrency(Number(c.yearly_income)) : '—'}</TableCell>
+                <TableCell>{c.credit_score ?? '—'}</TableCell>
+                <TableCell>
                   <div className="row-actions">
-                    <button className="icon-btn" aria-label="View" onClick={() => navigate(`/customers/${c.customer_id}`)}><Eye size={18} /></button>
-                    <button className="icon-btn" aria-label="Edit" onClick={() => navigate(`/customers/${c.customer_id}/edit`)}><Pencil size={18} /></button>
-                    <button className="icon-btn icon-btn--danger" aria-label="Delete" onClick={() => setPendingDelete(c)}><Trash2 size={18} /></button>
+                    <Button hasIconOnly kind="ghost" size="sm" renderIcon={View} iconDescription="View" tooltipPosition="left" onClick={() => navigate(`/customers/${c.customer_id}`)} />
+                    <Button hasIconOnly kind="ghost" size="sm" renderIcon={Edit} iconDescription="Edit" tooltipPosition="left" onClick={() => navigate(`/customers/${c.customer_id}/edit`)} />
+                    <Button hasIconOnly kind="danger--ghost" size="sm" renderIcon={TrashCan} iconDescription="Delete" tooltipPosition="left" onClick={() => setPendingDelete(c)} />
                   </div>
-                </td>
-              </tr>
+                </TableCell>
+              </TableRow>
             ))}
             {customers.length === 0 && (
-              <tr><td colSpan={8} className="status-msg">No customers yet.</td></tr>
+              <TableRow><TableCell colSpan={HEADERS.length}>No customers yet.</TableCell></TableRow>
             )}
-          </tbody>
-        </table>
+          </TableBody>
+        </Table>
       )}
 
       <ConfirmDialog

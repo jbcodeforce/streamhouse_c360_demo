@@ -1,24 +1,26 @@
+import { Button, Tag, Tile } from '@carbon/react'
+import { Chip, DataBase, Flow, Security } from '@carbon/icons-react'
 import { Link } from 'react-router-dom'
-import { Database, GitBranch, Share2, ShieldCheck } from 'lucide-react'
+import '../styles/pages.css'
 
 const capabilities = [
   {
-    Icon: Database,
+    Icon: DataBase,
     title: 'Capture',
     desc: 'Kafka source connectors stream changes from operational databases (PostgreSQL, Db2) via CDC.',
   },
   {
-    Icon: Share2,
+    Icon: Flow,
     title: 'Transport',
     desc: 'Kafka brokers and topics carry the records, with contracts enforced in Schema Registry.',
   },
   {
-    Icon: GitBranch,
+    Icon: Chip,
     title: 'Transform',
     desc: 'Confluent Cloud for Flink builds golden records and business events as a star schema.',
   },
   {
-    Icon: ShieldCheck,
+    Icon: Security,
     title: 'Serve & Govern',
     desc: 'Flink queries, sink connectors and Tableflow serve fresh context to apps, agents and Iceberg tables.',
   },
@@ -26,11 +28,11 @@ const capabilities = [
 
 export default function HomePage() {
   return (
-    <div className="home">
-      <section className="home-hero">
-        <span className="home-hero__eyebrow">Streamhouse on Confluent Cloud</span>
-        <h1 className="home-hero__title">Customer 360 Streaming Demonstration</h1>
-        <p className="home-hero__lede">
+    <div className="c360-home">
+      <section className="c360-hero">
+        <Tag type="blue">Streamhouse on Confluent Cloud</Tag>
+        <h1 className="c360-hero__title">Customer 360 Streaming Demonstration</h1>
+        <p className="c360-hero__lede">
           A reference implementation of the{' '}
           <a href="https://streamhouse.com" target="_blank" rel="noopener noreferrer">
             Streamhouse architecture
@@ -39,7 +41,7 @@ export default function HomePage() {
           serving business facts so every application, agent and analytics
           consumer works from the same trusted, fresh context.
         </p>
-        <figure className="home-hero__scene">
+        <figure className="c360-hero__scene">
           <img
             src="/hero_streamhouse.svg"
             alt="Isometric view of the data flow: the transaction app and PostgreSQL feed Debezium CDC, Kafka topics and Flink, then the Iceberg data lake, the Lightning / RTCE serving layer queried by an AI agent, and a BI dashboard reading golden records."
@@ -47,9 +49,9 @@ export default function HomePage() {
         </figure>
       </section>
 
-      <section className="home-section">
-        <h2 className="home-section__title">What this demo shows</h2>
-        <p className="home-section__body">
+      <section className="c360-section">
+        <h2 className="c360-section__title">What this demo shows</h2>
+        <p className="c360-section__body">
           <strong>The goal: synchronize a change in business state everywhere it is used.</strong>{' '}
           Transactional microservices write customers, accounts and transactions to a
           SQL database. Change Data Capture streams those changes into Kafka, Flink
@@ -59,42 +61,44 @@ export default function HomePage() {
         </p>
       </section>
 
-      <section className="home-section">
-        <h2 className="home-section__title">Architecture on the Confluent stack</h2>
-        <figure className="home-arch">
-          <img
-            src="/stream-cc-arch.drawio.png"
-            alt="Streamhouse reference architecture mapped onto Confluent Cloud components: capture, transport, transform, serve and govern."
-          />
-          <figcaption>
-            Capture → Transport → Transform → Serve, governed end-to-end by Schema
-            Registry.
-          </figcaption>
-        </figure>
+      <section className="c360-section">
+        <h2 className="c360-section__title">Architecture on the Confluent stack</h2>
+        <Tile>
+          <figure className="c360-arch" style={{ margin: 0 }}>
+            <img
+              src="/stream-cc-arch.drawio.png"
+              alt="Streamhouse reference architecture mapped onto Confluent Cloud components: capture, transport, transform, serve and govern."
+            />
+            <figcaption>
+              Capture → Transport → Transform → Serve, governed end-to-end by Schema
+              Registry.
+            </figcaption>
+          </figure>
+        </Tile>
       </section>
 
-      <section className="home-section">
-        <h2 className="home-section__title">The four stages</h2>
-        <div className="home-cards">
+      <section className="c360-section">
+        <h2 className="c360-section__title">The four stages</h2>
+        <div className="c360-cards">
           {capabilities.map(({ Icon, title, desc }) => (
-            <article key={title} className="home-card">
-              <div className="home-card__icon">
-                <Icon size={20} />
+            <Tile key={title}>
+              <div className="c360-card__icon">
+                <Icon size={24} />
               </div>
-              <h3 className="home-card__title">{title}</h3>
-              <p className="home-card__desc">{desc}</p>
-            </article>
+              <h3 className="c360-card__title">{title}</h3>
+              <p className="c360-card__desc">{desc}</p>
+            </Tile>
           ))}
         </div>
       </section>
 
-      <section className="home-section">
-        <h2 className="home-section__title">Explore the demo</h2>
-        <div className="home-links">
-          <Link className="btn" to="/analytics">Open the C360 Dashboard</Link>
-          <Link className="btn btn--secondary" to="/data-products">View Data Products</Link>
-          <Link className="btn btn--secondary" to="/customers">Browse Customers</Link>
-          <Link className="btn btn--secondary" to="/chat">Ask the Assistant</Link>
+      <section className="c360-section">
+        <h2 className="c360-section__title">Explore the demo</h2>
+        <div className="c360-links">
+          <Button as={Link} to="/analytics">Open the C360 Dashboard</Button>
+          <Button as={Link} to="/data-products" kind="tertiary">View Data Products</Button>
+          <Button as={Link} to="/customers" kind="tertiary">Browse Customers</Button>
+          <Button as={Link} to="/chat" kind="tertiary">Ask the Assistant</Button>
         </div>
       </section>
     </div>

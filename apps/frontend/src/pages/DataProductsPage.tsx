@@ -1,3 +1,4 @@
+import { InlineLoading, InlineNotification, Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@carbon/react'
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { ApiError } from '../api/client'
@@ -32,29 +33,33 @@ export default function DataProductsPage() {
         <h1>Data Products</h1>
       </div>
 
-      {loading && <div className="status-msg">Loading…</div>}
-      {error && <div className="status-msg status-msg--error">{error}</div>}
+      {loading && <InlineLoading description="Loading…" />}
+      {error && <InlineNotification kind="error" title="Error" subtitle={error} hideCloseButton lowContrast />}
 
       {!loading && !error && (
-        <table className="table">
-          <thead>
-            <tr>
-              <th>Name</th><th>Description</th><th>Statements</th>
-            </tr>
-          </thead>
-          <tbody>
+        <Table>
+          <TableHead>
+            <TableRow>
+              <TableHeader>Name</TableHeader>
+              <TableHeader>Description</TableHeader>
+              <TableHeader>Statements</TableHeader>
+            </TableRow>
+          </TableHead>
+          <TableBody>
             {dataProducts.map((p) => (
-              <tr key={p.id}>
-                <td><Link to={`/data-products/${p.id}`} state={{ name: p.name }}>{p.name}</Link></td>
-                <td>{p.description}</td>
-                <td>{p.statement_count}</td>
-              </tr>
+              <TableRow key={p.id}>
+                <TableCell>
+                  <Link className="cds--link" to={`/data-products/${p.id}`} state={{ name: p.name }}>{p.name}</Link>
+                </TableCell>
+                <TableCell>{p.description}</TableCell>
+                <TableCell>{p.statement_count}</TableCell>
+              </TableRow>
             ))}
             {dataProducts.length === 0 && (
-              <tr><td colSpan={3} className="status-msg">No data products yet.</td></tr>
+              <TableRow><TableCell colSpan={3}>No data products yet.</TableCell></TableRow>
             )}
-          </tbody>
-        </table>
+          </TableBody>
+        </Table>
       )}
     </div>
   )

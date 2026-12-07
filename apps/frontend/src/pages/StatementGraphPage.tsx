@@ -8,13 +8,15 @@ import {
   type Node,
 } from '@xyflow/react'
 import '@xyflow/react/dist/style.css'
-import { X } from 'lucide-react'
+import { Close } from '@carbon/icons-react'
+import { Button, InlineLoading, InlineNotification, Tag, Tile } from '@carbon/react'
 import { ApiError } from '../api/client'
 import { getCost, getGraph, getNodeMetrics, getStatus, listDataProducts } from '../api/dataProducts'
 import StatementNode from '../components/StatementNode'
 import type { StatementNodeData } from '../components/StatementNode'
 import { layoutGraph } from '../lib/graphLayout'
 import { formatCurrency } from '../lib/format'
+import '../styles/pages.css'
 import type { Cost, Graph, NodeMetrics, NodeStatus, StatusResponse } from '../types/dataProduct'
 
 const POLL_MS = 5000
@@ -251,8 +253,8 @@ export default function StatementGraphPage() {
     }))
   }, [graph])
 
-  if (loading) return <div className="status-msg">Loading…</div>
-  if (error) return <div className="status-msg status-msg--error">{error}</div>
+  if (loading) return <InlineLoading description="Loading…" />
+  if (error) return <InlineNotification kind="error" title="Error" subtitle={error} hideCloseButton lowContrast />
   if (!graph) return null
 
   const rollup = status?.rollup
@@ -260,47 +262,47 @@ export default function StatementGraphPage() {
     lastRefreshed === null ? null : Math.max(0, Math.floor((now - lastRefreshed) / 1000))
 
   return (
-    <div className="graph-page">
+    <div className="c360-graph-page">
       <div className="page-header">
         <div>
           <h1>{productName ?? 'Statement Graph'}</h1>
-          <p className="page-subtitle">Statement graph</p>
+          <p className="c360-subtitle">Statement graph</p>
         </div>
         {cost?.available && (
-          <div className="cost-banner" title={cost.pool_ids.join(', ')}>
-            <span className="cost-banner__amount">{formatCurrency(cost.amount)}</span>
-            <span className="cost-banner__label">this month</span>
+          <div className="c360-cost" title={cost.pool_ids.join(', ')}>
+            <span className="c360-cost__amount">{formatCurrency(cost.amount)}</span>
+            <span className="c360-cost__label">this month</span>
             {cost.cfu != null && (
-              <span className="cost-banner__cfu">· {Math.round(cost.cfu)} CFU</span>
+              <span className="c360-cost__cfu">· {Math.round(cost.cfu)} CFU</span>
             )}
           </div>
         )}
-        <Link to="/data-products" className="btn btn--secondary">
+        <Button as={Link} to="/data-products" kind="tertiary">
           Back
-        </Link>
+        </Button>
       </div>
 
-      <div className={`health-bar${stale ? ' health-bar--stale' : ''}`}>
+      <div className={`c360-health${stale ? ' c360-health--stale' : ''}`}>
         {rollup ? (
           <>
-            <span className="health-bar__count">
+            <span className="c360-health__count">
               {`${rollup.running} / ${rollup.total} RUNNING`}
             </span>
             {rollup.lagging > 0 && (
-              <span className="health-pill health-pill--lag">{rollup.lagging} with lag</span>
+              <Tag type="warm-gray">{rollup.lagging} with lag</Tag>
             )}
           </>
         ) : (
-          <span className="health-bar__count">Waiting for status…</span>
+          <span className="c360-health__count">Waiting for status…</span>
         )}
-        <span className="health-bar__refreshed">
+        <span className="c360-health__refreshed">
           {refreshedAgo === null ? 'never refreshed' : `refreshed ${refreshedAgo}s ago`}
           {stale && ' · reconnecting'}
         </span>
       </div>
 
-      <div className="graph-page__body">
-        <div className="graph-canvas">
+      <div className="c360-graph-body">
+        <div className="c360-canvas">
           <ReactFlow
             nodes={rfNodes}
             edges={rfEdges}
@@ -315,59 +317,61 @@ export default function StatementGraphPage() {
         </div>
 
         {selectedId && (
-          <aside className="metrics-panel">
-            <div className="metrics-panel__head">
-              <h2 className="metrics-panel__title">{selectedId}</h2>
-              <button
+          <Tile className="c360-metrics">
+            <div className="c360-metrics__head">
+              <h2 className="c360-metrics__title">{selectedId}</h2>
+              <Button
                 type="button"
-                className="icon-btn"
-                aria-label="Close metrics"
+                kind="ghost"
+                size="sm"
+                hasIconOnly
+                renderIcon={Close}
+                iconDescription="Close metrics"
+                tooltipPosition="left"
                 onClick={() => {
                   setSelectedId(null)
                   setMetrics(null)
                 }}
-              >
-                <X size={16} />
-              </button>
+              />
             </div>
 
-            {metricsLoading && !metrics && <div className="status-msg">Loading metrics…</div>}
+            {metricsLoading && !metrics && <InlineLoading description="Loading metrics…" />}
 
             {metrics && (
               <>
-                <dl className="metric-rows">
-                  <div className="metric-row">
+                <dl className="c360-rows">
+                  <div className="c360-row">
                     <dt>Status</dt>
                     <dd>{fmt(metrics.phase)}</dd>
                   </div>
-                  <div className="metric-row">
+                  <div className="c360-row">
                     <dt>Uptime</dt>
                     <dd>{fmtUptime(metrics.uptime_seconds)}</dd>
                   </div>
-                  <div className="metric-row">
+                  <div className="c360-row">
                     <dt>Messages in</dt>
                     <dd>{fmtRate(metrics.messages_in_per_sec)}</dd>
                   </div>
-                  <div className="metric-row">
+                  <div className="c360-row">
                     <dt>Messages out</dt>
                     <dd>{fmtRate(metrics.messages_out_per_sec)}</dd>
                   </div>
-                  <div className="metric-row">
+                  <div className="c360-row">
                     <dt>Pending records</dt>
                     <dd>{fmt(metrics.pending_records)}</dd>
                   </div>
-                  <div className="metric-row">
+                  <div className="c360-row">
                     <dt>Compute pool</dt>
                     <dd>{metrics.compute_pool_cfu === null ? '—' : `${metrics.compute_pool_cfu} CFU`}</dd>
                   </div>
                 </dl>
-                <div className="metric-sql">
-                  <div className="metric-sql__label">SQL</div>
-                  <pre className="metric-sql__code">{metrics.sql ?? '—'}</pre>
+                <div className="c360-sql">
+                  <div className="c360-sql__label">SQL</div>
+                  <pre className="c360-sql__code">{metrics.sql ?? '—'}</pre>
                 </div>
               </>
             )}
-          </aside>
+          </Tile>
         )}
       </div>
     </div>

@@ -1,3 +1,4 @@
+import { Button, ButtonSet, Form, InlineLoading, InlineNotification, Stack, TextInput } from '@carbon/react'
 import { useEffect, useState, type FormEvent } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { ApiError } from '../api/client'
@@ -125,37 +126,41 @@ export default function CustomerFormPage() {
     }
   }
 
-  if (loading) return <div className="status-msg">Loading…</div>
+  if (loading) return <InlineLoading description="Loading…" />
 
   return (
     <div>
       <div className="page-header">
         <h1>{isEdit ? 'Edit customer' : 'New customer'}</h1>
       </div>
-      <form className="form" onSubmit={onSubmit} noValidate>
-        {TEXT_FIELDS.map(([key, label, type]) => (
-          <div className="form__row" key={key}>
-            <label htmlFor={key}>{label}</label>
-            <input
+      <Form className="form" onSubmit={onSubmit} noValidate>
+        <Stack gap={5}>
+          {TEXT_FIELDS.map(([key, label, type]) => (
+            <TextInput
+              key={key}
               id={key}
+              labelText={label}
               type={type ?? 'text'}
               value={form[key]}
               onChange={(e) => setForm({ ...form, [key]: e.target.value })}
+              invalid={Boolean(errors[key])}
+              invalidText={errors[key]}
             />
-            {errors[key] && <span className="field-error">{errors[key]}</span>}
-          </div>
-        ))}
-        {submitError && <div className="form__error">{submitError}</div>}
-        <div className="form__actions">
-          {isEdit && (
-            <button type="button" className="btn btn--secondary" onClick={() => navigate(`/customers/${id}/account`)}>
-              Add account
-            </button>
+          ))}
+          {submitError && (
+            <InlineNotification kind="error" title="Error" subtitle={submitError} hideCloseButton lowContrast />
           )}
-          <button type="submit" className="btn">Save</button>
-          <button type="button" className="btn btn--secondary" onClick={() => navigate('/customers')}>Cancel</button>
-        </div>
-      </form>
+          <ButtonSet>
+            {isEdit && (
+              <Button type="button" kind="tertiary" onClick={() => navigate(`/customers/${id}/account`)}>
+                Add account
+              </Button>
+            )}
+            <Button type="button" kind="secondary" onClick={() => navigate('/customers')}>Cancel</Button>
+            <Button type="submit">Save</Button>
+          </ButtonSet>
+        </Stack>
+      </Form>
     </div>
   )
 }

@@ -1,6 +1,7 @@
 import { Handle, Position } from '@xyflow/react'
 import type { NodeProps } from '@xyflow/react'
 import type { Phase } from '../types/dataProduct'
+import '../styles/pages.css'
 
 export interface StatementNodeData {
   label: string
@@ -21,20 +22,20 @@ function statusClass(
   phase: Phase,
   lagging: boolean,
 ): string {
-  if (nodeType === 'source') return 'statement-node--neutral'
-  if (phase === 'RUNNING') return lagging ? 'statement-node--lagging' : 'statement-node--running'
-  if (phase === 'DEGRADED') return 'statement-node--lagging'
-  if (phase === 'FAILED' || phase === 'STOPPED') return 'statement-node--failed'
-  return 'statement-node--unknown'
+  if (nodeType === 'source') return 'c360-node--neutral'
+  if (phase === 'RUNNING') return lagging ? 'c360-node--lagging' : 'c360-node--running'
+  if (phase === 'DEGRADED') return 'c360-node--lagging'
+  if (phase === 'FAILED' || phase === 'STOPPED') return 'c360-node--failed'
+  return 'c360-node--unknown'
 }
 
 export default function StatementNode({ data }: NodeProps) {
   const d = data as StatementNodeData
   const classes = [
-    'statement-node',
+    'c360-node',
     statusClass(d.nodeType, d.phase, d.lagging),
-    d.is_product ? 'statement-node--product' : '',
-    d.selected ? 'statement-node--selected' : '',
+    d.is_product ? 'c360-node--product' : '',
+    d.selected ? 'c360-node--selected' : '',
   ]
     .filter(Boolean)
     .join(' ')
@@ -42,9 +43,9 @@ export default function StatementNode({ data }: NodeProps) {
   return (
     <div className={classes}>
       <Handle type="target" position={Position.Left} />
-      <span className="statement-node__dot" aria-hidden="true" />
-      <span className="statement-node__label">{d.label}</span>
-      {d.is_product && <span className="statement-node__badge">product</span>}
+      <span className="c360-node__dot" aria-hidden="true" />
+      <span className="c360-node__label">{d.label}</span>
+      {d.is_product && <span className="c360-node__badge">product</span>}
       <Handle type="source" position={Position.Right} />
     </div>
   )

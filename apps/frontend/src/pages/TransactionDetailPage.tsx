@@ -1,3 +1,4 @@
+import { Button, InlineLoading, InlineNotification, StructuredListBody, StructuredListCell, StructuredListRow, StructuredListWrapper } from '@carbon/react'
 import { useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { ApiError } from '../api/client'
@@ -40,24 +41,26 @@ export default function TransactionDetailPage() {
       .finally(() => setLoading(false))
   }, [id])
 
-  if (loading) return <div className="status-msg">Loading…</div>
-  if (error) return <div className="status-msg status-msg--error">{error}</div>
+  if (loading) return <InlineLoading description="Loading…" />
+  if (error) return <InlineNotification kind="error" title="Error" subtitle={error} hideCloseButton lowContrast />
   if (!transaction) return null
 
   return (
     <div className="detail">
       <div className="page-header">
         <h1>Transaction {transaction.transaction_id}</h1>
-        <Link to="/transactions" className="btn btn--secondary">Back</Link>
+        <Button as={Link} to="/transactions" kind="secondary">Back</Button>
       </div>
-      <dl>
-        {FIELDS.map(([key, label]) => (
-          <div key={key} style={{ display: 'contents' }}>
-            <dt>{label}</dt>
-            <dd>{(transaction[key] as string | number | null) ?? '—'}</dd>
-          </div>
-        ))}
-      </dl>
+      <StructuredListWrapper isCondensed>
+        <StructuredListBody>
+          {FIELDS.map(([key, label]) => (
+            <StructuredListRow key={key}>
+              <StructuredListCell noWrap>{label}</StructuredListCell>
+              <StructuredListCell>{(transaction[key] as string | number | null) ?? '—'}</StructuredListCell>
+            </StructuredListRow>
+          ))}
+        </StructuredListBody>
+      </StructuredListWrapper>
     </div>
   )
 }

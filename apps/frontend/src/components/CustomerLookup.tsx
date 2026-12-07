@@ -1,5 +1,6 @@
-import { useState, type FormEvent, type ReactNode } from 'react'
-import { Network, Search, X } from 'lucide-react'
+import { useId, useState, type FormEvent, type ReactNode } from 'react'
+import { Network_1 as Network, Search } from '@carbon/icons-react'
+import { Button, InlineLoading, InlineNotification, Modal, TextInput } from '@carbon/react'
 import { ApiError } from '../api/client'
 import { formatCurrency, formatMs, nf } from '../lib/format'
 import type { CustomerProfile } from '../types/analytics'
@@ -87,6 +88,7 @@ export default function CustomerLookup({
   searchProfiles,
   architectureImage,
 }: CustomerLookupProps) {
+  const idPrefix = useId()
   const [archOpen, setArchOpen] = useState(false)
   const [query, setQuery] = useState('')
   const [matches, setMatches] = useState<Match[] | null>(null)
@@ -164,59 +166,40 @@ export default function CustomerLookup({
       <p className="lookup-card__sub">{subtitle}</p>
 
       <form className="lookup-form" onSubmit={onSearch}>
-        <label className="lookup-form__field">
-          <span className="lookup-form__label">Customer name</span>
-          <input
-            type="text"
-            placeholder="e.g. Carter"
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-          />
-        </label>
-        <button type="submit" className="btn btn--icon" disabled={searching}>
-          <Search size={14} /> Search
-        </button>
+        <TextInput
+          id={`${idPrefix}-name`}
+          labelText="Customer name"
+          placeholder="e.g. Carter"
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+        />
+        <Button type="submit" renderIcon={Search} disabled={searching}>Search</Button>
         {architectureImage && (
-          <button
-            type="button"
-            className="btn btn--secondary btn--icon"
-            onClick={() => setArchOpen(true)}
-          >
-            <Network size={14} /> Architecture
-          </button>
+          <Button type="button" kind="secondary" renderIcon={Network} onClick={() => setArchOpen(true)}>
+            Architecture
+          </Button>
         )}
       </form>
 
-      {archOpen && architectureImage && (
-        <div className="dialog-backdrop" onClick={() => setArchOpen(false)}>
-          <div
-            className="dialog dialog--wide"
-            role="dialog"
-            aria-modal="true"
-            aria-label="Integration architecture"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="dialog__header">
-              <h2 style={{ margin: 0 }}>Integration architecture</h2>
-              <button
-                type="button"
-                className="btn btn--secondary btn--icon"
-                onClick={() => setArchOpen(false)}
-                aria-label="Close"
-              >
-                <X size={14} />
-              </button>
-            </div>
-            <img className="dialog__image" src={architectureImage} alt={`${title} architecture`} />
-          </div>
-        </div>
+      {architectureImage && (
+        <Modal
+          passiveModal
+          size="lg"
+          open={archOpen}
+          modalHeading="Integration architecture"
+          aria-label="Integration architecture"
+          closeButtonLabel="Close"
+          onRequestClose={() => setArchOpen(false)}
+        >
+          <img className="dialog__image" src={architectureImage} alt={`${title} architecture`} />
+        </Modal>
       )}
 
-      {searchError && <div className="status-msg status-msg--error">{searchError}</div>}
-      {searching && <div className="status-msg">Searching…</div>}
+      {searchError && <InlineNotification kind="error" title="Error" subtitle={searchError} hideCloseButton lowContrast />}
+      {searching && <InlineLoading description="Searching…" />}
 
       {!searching && matches !== null && matches.length === 0 && (
-        <div className="status-msg">No customers match “{query.trim()}”.</div>
+        <InlineNotification kind="info" title={`No customers match “${query.trim()}”.`} hideCloseButton lowContrast />
       )}
 
       {!searching && matches !== null && matches.length > 1 && (
@@ -240,8 +223,8 @@ export default function CustomerLookup({
         </ul>
       )}
 
-      {profileLoading && <div className="status-msg">Loading profile…</div>}
-      {profileError && <div className="status-msg status-msg--error">{profileError}</div>}
+      {profileLoading && <InlineLoading description="Loading profile…" />}
+      {profileError && <InlineNotification kind="error" title="Error" subtitle={profileError} hideCloseButton lowContrast />}
       {profile && <ProfileCard profile={profile} />}
     </section>
   )

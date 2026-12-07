@@ -1,0 +1,14 @@
+/* Detail pages for customers and accounts */
+.detail-actions { display: flex; gap: 0.5rem; }
+.detail-section-header { margin-top: 2rem; }
+.detail-section-header h2 { margin: 0; }
+.detail-fields { max-width: 720px; margin-bottom: 1rem; }
+.detail-fields .cds--structured-list-td:first-child { width: 14rem; color: var(--cds-text-secondary); }
+.card-form {
+  display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 1rem;
+  padding: 1rem; margin-bottom: 1rem; background: var(--cds-layer-01);
+}
+.card-form__actions { grid-column: 1 / -1; display: flex; gap: 0.5rem; align-items: center; }
+.card-edit-row td { background: var(--cds-layer-01); }
+.card-edit-row__fields { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 1rem; }
+.card-edit-row__actions { display: flex; gap: 0.5rem; margin-top: 1rem; }

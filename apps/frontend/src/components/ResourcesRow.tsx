@@ -1,31 +1,33 @@
 import { useEffect, useState } from 'react'
-import { ArrowRight, Database, Layers, Radio, Zap } from 'lucide-react'
+import { ArrowRight, DataBase, Layers, Flash, Events } from '@carbon/icons-react'
+import { InlineLoading, Tile } from '@carbon/react'
 import { getResources } from '../api/analytics'
 import { nf } from '../lib/format'
 import type { ResourceStage } from '../types/analytics'
+import '../styles/pages.css'
 
 const ICONS = {
-  capture: Database,
-  transport: Radio,
+  capture: DataBase,
+  transport: Events,
   transform: Layers,
-  serve: Zap,
+  serve: Flash,
 } as const
 
 function ResourceCard({ stage }: { stage: ResourceStage }) {
   const Icon = ICONS[stage.stage]
   return (
-    <div className={`resource-card${stage.available ? '' : ' resource-card--unavailable'}`}>
-      <div className="resource-card__head">
-        <span className="resource-card__icon">
-          <Icon size={14} />
+    <Tile className={`c360-resource${stage.available ? '' : ' c360-resource--unavailable'}`}>
+      <div className="c360-resource__head">
+        <span className="c360-resource__icon">
+          <Icon size={16} />
         </span>
         {stage.title}
       </div>
-      <div className="resource-card__value">
+      <div className="c360-resource__value">
         {stage.count != null ? `${nf.format(stage.count)} ${stage.noun}` : `— ${stage.noun}`}
       </div>
-      <div className="resource-card__detail">{stage.detail}</div>
-    </div>
+      <div className="c360-resource__detail">{stage.detail}</div>
+    </Tile>
   )
 }
 
@@ -47,16 +49,16 @@ export default function ResourcesRow() {
     }
   }, [])
 
-  if (stages === null) return <div className="status-msg">Loading resources…</div>
+  if (stages === null) return <InlineLoading description="Loading resources…" />
   if (stages.length === 0) return null
 
   return (
     <>
-      <h2 className="resources-title">Streamhouse Resources</h2>
-      <section className="resources-row" aria-label="Streamhouse resources">
+      <h2 className="c360-resources-title">Streamhouse Resources</h2>
+      <section className="c360-resources" aria-label="Streamhouse resources">
         {stages.map((s, i) => (
           <div key={s.stage} style={{ display: 'contents' }}>
-            {i > 0 && <ArrowRight size={16} className="resources-row__arrow" aria-hidden="true" />}
+            {i > 0 && <ArrowRight size={16} className="c360-resources__arrow" aria-hidden="true" />}
             <ResourceCard stage={s} />
           </div>
         ))}
