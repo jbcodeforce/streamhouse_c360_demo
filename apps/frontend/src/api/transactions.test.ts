@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import * as client from './client'
-import { createTransaction, generateTransactions, getTransaction, listTransactions } from './transactions'
+import { createTransaction, generateTransactions, countTransactions, getTransaction, listTransactions } from './transactions'
 
 afterEach(() => vi.restoreAllMocks())
 
@@ -9,6 +9,18 @@ describe('transactions api', () => {
     const spy = vi.spyOn(client, 'request').mockResolvedValue([])
     await listTransactions()
     expect(spy).toHaveBeenCalledWith('/transactions')
+  })
+
+  it('listTransactions passes limit and offset', async () => {
+    const spy = vi.spyOn(client, 'request').mockResolvedValue([])
+    await listTransactions({ limit: 100, offset: 200 })
+    expect(spy).toHaveBeenCalledWith('/transactions?limit=100&offset=200')
+  })
+
+  it('countTransactions GETs /transactions/count', async () => {
+    const spy = vi.spyOn(client, 'request').mockResolvedValue(5)
+    expect(await countTransactions()).toBe(5)
+    expect(spy).toHaveBeenCalledWith('/transactions/count')
   })
 
   it('getTransaction GETs /transactions/:id', async () => {

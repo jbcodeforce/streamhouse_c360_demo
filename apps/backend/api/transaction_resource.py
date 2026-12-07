@@ -49,9 +49,21 @@ def create_transaction(data: TransactionCreate) -> Transaction:
     return service.create(data)
 
 
+# Declared before "/{transaction_id}" so "count" is not parsed as an id.
+@router.get("/count", response_model=int)
+def count_transactions() -> int:
+    return service.count()
+
+
 @router.get("", response_model=list[Transaction], status_code=200)
-def list_transactions() -> list[Transaction]:
-    return service.list_all()
+def list_transactions(
+    limit: int | None = Query(default=None, ge=1, le=500),
+    offset: int = Query(default=0, ge=0),
+) -> list[Transaction]:
+    """All transactions, or one newest-first page when ``limit`` is given."""
+    if limit is None:
+        return service.list_all()
+    return service.list_page(limit, offset)
 
 
 @router.get("/{transaction_id}", response_model=Transaction, status_code=200)

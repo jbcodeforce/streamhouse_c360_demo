@@ -44,7 +44,7 @@ hide:
 
     Streaming and materialized tables deployed with `dbt run`. [Explore](#dbt-deployment-materialized-and-streaming-tables)
 
--   ![](./images/snap_query_carter.png){ loading=lazy }
+-   ![](./images/app/snap_query_carter.png){ loading=lazy }
 
     **Snapshot queries**
 
@@ -449,15 +449,6 @@ To use your own buckets:
 1. Query with Athena: Use Athena to run SQL queries on the Iceberg tables synced by Tableflow.
 
 
-### Future features
-
-* [ ] How to propagate delete operations to the sink bucket.
-* [ ] Add a virtual shopping assistant to simultaneously query against a particular customer’s shopping history—stored in open table formats—while joining on their current browsing activity as a real time feed.
-* [ ] Iceberg table and Tableflow enabled in dbt.
-* [ ] Tableflow catalog in sync with the AWS Glue Catalog.
-* [ ] AWS Athena integrated with the AWS Glue Catalog for the defined Kafka cluster, so the Iceberg tables can be seen and queried.
-* [ ] Add a page after *Assistant*: take the matches of `fct_fraud_probe`, call an agent whose only tool is the RTCE MCP server over `fct_c360_profile`, and write its verdict to a `fraud_decisions` topic that the UI polls. It reuses everything already in place (the scripted CEP scenarios, the Lightning Table) and shows the three modes cooperating instead of competing. 
-
 ### Architecture
 
 The generic application behavior is:
@@ -593,4 +584,4 @@ The following steps are generic and may be supported by different tools:
 * [Event-driven architecture and design patterns - JBoyer's book](https://jbcodeforce.github.io/eda-studies/)
 
 !!! info "Version"
-    **Last updated:** 2026-11-24
+    **Last updated:** 2026-12-07

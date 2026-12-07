@@ -1,4 +1,4 @@
-site_name: Streamhouse demonstrations 1.0.2
+site_name: Streamhouse demonstrations 1.0.3
 repo_url: https://github.com/jbcodeforce/streamhouse_c360_demo.git
 site_url: https://jbcodeforce.github.io/streamhouse_c360_demo
 copyright: Copyright &copy; 2026 Jerome Boyer
@@ -27,6 +27,7 @@ nav:
  
  
 extra_css:
+  - stylesheets/carbon.css
   - stylesheets/landing.css
 extra_javascript:
   - javascripts/landing.js
@@ -37,6 +38,9 @@ theme:
   palette:
     scheme: default
   language: en
+  font:
+    text: IBM Plex Sans
+    code: IBM Plex Mono
   admonition:
       example: octicons/beaker-16
   features:

@@ -1,7 +1,7 @@
 # Demonstration Script
 
 !!! info "Version"
-    **Last updated:** 2026-12-03
+    **Last updated:** 2026-12-07
 
 We may demonstrate the Streamhouse architecture in different ways, using one of the approaches implemented in this repository:
 
@@ -166,7 +166,7 @@ This approach uses the database and the Kafka connector locally and the web app 
 [Web page is http://localhost:5173/](http://localhost:5173/)
 
 <figure markdown='span'>
-![](./images/home_page.png)
+![](./images/app/home_page.png)
 </figure>
 
 ### 2. Deploy the Flink Statements / Materialized Tables
@@ -236,7 +236,7 @@ If not done before, you can review the deployment of the different flink pipelin
 The goal is to set the context of the application. The customers page presents a list of existing 10 customers loaded from the database:
 
 <figure markdown='span'>
-![](./images/customers_page.png)
+![](./images/app/customers.png)
 </figure>
 
 It is possible to add a new customer with the **Add customer** button, or view, update, or delete an existing customer using the action icon. This is not really relevant, except for beginner audiance that needs to understand change data capture.
@@ -271,7 +271,7 @@ The Flink pipelines creates fact table for customer 360 profile. We can use an A
     It is possible to illustrate in the oMLX dashboard that the LLM is producing tokens, for the model select. The LLM model  can be changed in the .env file. You need to restart the web app.
 
 2. Here is the current state:
-    ![](./images/app/walsh_profile.png)
+    ![](./images/app/querying_with_chat_rtce.png)
 
 We will add a transaction to see the change propagated to the fact tables.
 
@@ -311,14 +311,14 @@ The Analytics page illustrates what can be done by directly accessing data in th
 
 1. Get the aggregation cross customers. Rather than pulling every customer row and folding it in the backend, the cross-customer aggregates are built in Flink as a **CRM analytic data product** — four small materialized tables ( `fct_crm_by_segment`, `fct_crm_by_generation`, `fct_crm_by_gender`, `fct_crm_by_country`) derived from `dim_customers`, plus the fact tables `fct_crm_summary`, and `fct_c360_profile`. The backend reads them with six simple `SELECT *` **snapshot queries** run concurrently through the `confluent-sql` driver — the aggregation work stays in Flink and only the summary rows reach the backend. This is the Streamhouse pattern: build analytics products in Flink, expose them through a plain query.
 
-    ![](./images/fct_c360_profile_db.png)
+    ![](./images/app/fct_c360_profile_db.png)
     *This image may differ over time*
 
     The backend also returns the elapsed time from a client point of view. A snapshot query spins up a Flink statement, so each runs in roughly 5–8s; the five run concurrently so the dashboard load is bounded by the slowest, not their sum.
 
 1. Using the first entry field, type `Carter` then click `Search`. The backend initiates a snapshot query with customer_id of Mr Carter to get the current value of his profile. This creates a batch Flink Statement, on Confluent Cloud, to get a data for a given user:
 
-    ![](./images/snap_query_carter.png)
+    ![](./images/app/snap_query_carter.png)
 
     The `Lookup` information presents the ellapse time to get the results, this is at the second level. 
 
@@ -329,7 +329,7 @@ The Analytics page illustrates what can be done by directly accessing data in th
 From the Analytics, we can also demonstrate the same query on Carter Profile with the new Real-time context engine, lightning query engine:
 
 <figure markdown='span'>
-![](./images/LT_execution_carter.png)
+![](./images/app/LT_execution_carter.png)
 </figure>
 
 We can see that it gets results in 227ms.
@@ -381,7 +381,9 @@ The **Scenarios** page (sidebar entry **Scenarios**
 Each scenario card has a run button. While it runs the button is disabled, then the card shows the number of transactions written, a short preview, and a **View generated transactions** button that opens the full list. If no active account is available, an error message is displayed.
 
 * **Create 200 transactions:** the backend creates 200 transactions on existing accounts, timestamped from 7 days ago in 15-minute increments, inserts them in Postgres, and Debezium publishes them to the `cdc.public.transactions` topic. Use it to simulate a week of activity.
+    ![](./images/app/create_200_tx.png)
 * **Create transactions for Mr Carter:** the backend creates 20 random, realistic transactions only on James Carter's accounts and cards (same generator, restricted to his customer id), inserts them in Postgres, and Debezium publishes them to `cdc.public.transactions`. Use it to see Mr Carter's profile evolve.
+    ![](./images/app/create_carter_tx.png)
 
 The dashboard analytics should present the changes.
 

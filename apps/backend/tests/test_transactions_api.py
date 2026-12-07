@@ -39,6 +39,32 @@ def test_list(client, monkeypatch):
     assert len(resp.json()) == 1
 
 
+def test_list_page_passes_limit_and_offset(client, monkeypatch):
+    seen = {}
+
+    def fake_page(limit, offset=0):
+        seen.update(limit=limit, offset=offset)
+        return [_txn()]
+
+    monkeypatch.setattr(service, "list_page", fake_page)
+    resp = client.get("/api/v1/transactions?limit=100&offset=200")
+    assert resp.status_code == 200
+    assert seen == {"limit": 100, "offset": 200}
+
+
+def test_list_rejects_out_of_range_limit(client):
+    assert client.get("/api/v1/transactions?limit=0").status_code == 422
+    assert client.get("/api/v1/transactions?limit=501").status_code == 422
+    assert client.get("/api/v1/transactions?limit=10&offset=-1").status_code == 422
+
+
+def test_count(client, monkeypatch):
+    monkeypatch.setattr(service, "count", lambda: 1234)
+    resp = client.get("/api/v1/transactions/count")
+    assert resp.status_code == 200
+    assert resp.json() == 1234
+
+
 def test_create_returns_201(client, monkeypatch):
     txn = _txn()
     monkeypatch.setattr(service, "create", lambda data: txn)

@@ -453,10 +453,10 @@ This repository has one in [`pipelines/models/deploy_manifest.json`](https://git
 
 Regenerate the manifest if models were added or removed (the clone of `flink-tools-for-agents` is next to this repository):
 
-    ```sh
-    cd flink-tools-for-agents
-    uv run generate-manifest --sql-dir ../streamhouse_c360_demo/pipelines/models --overwrite
-    ```
+```sh
+cd flink-tools-for-agents
+uv run generate-manifest --sql-dir ../streamhouse_c360_demo/pipelines/models --overwrite
+```
 
 
 

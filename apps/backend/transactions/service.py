@@ -96,3 +96,11 @@ def get_by_id(transaction_id: UUID) -> Transaction | None:
 
 def list_all() -> list[Transaction]:
     return db_sink.list_all()
+
+
+def list_page(limit: int, offset: int = 0) -> list[Transaction]:
+    return db_sink.list_page(limit, offset)
+
+
+def count() -> int:
+    return db_sink.count()

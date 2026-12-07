@@ -1,4 +1,5 @@
-import { render, screen } from '@testing-library/react'
+import { render, screen, waitFor } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import * as txnApi from '../api/transactions'
@@ -20,6 +21,7 @@ const card = { card_id: 'k1', account_id: 'a1', card_brand: 'VISA', card_type: '
 
 beforeEach(() => {
   vi.spyOn(cardsApi, 'listCards').mockResolvedValue([card] as never)
+  vi.spyOn(txnApi, 'countTransactions').mockResolvedValue(1)
 })
 afterEach(() => vi.restoreAllMocks())
 
@@ -62,5 +64,17 @@ describe('TransactionsPage', () => {
     vi.spyOn(custApi, 'listCustomers').mockResolvedValue([] as never)
     render(<MemoryRouter><TransactionsPage /></MemoryRouter>)
     expect(await screen.findByText(/boom/)).toBeInTheDocument()
+  })
+
+  it('requests the first 100 rows and pages forward with the next-page button', async () => {
+    vi.spyOn(txnApi, 'countTransactions').mockResolvedValue(250)
+    const list = vi.spyOn(txnApi, 'listTransactions').mockResolvedValue([txn] as never)
+    vi.spyOn(acctApi, 'listAccounts').mockResolvedValue([acct] as never)
+    vi.spyOn(custApi, 'listCustomers').mockResolvedValue([cust] as never)
+    render(<MemoryRouter><TransactionsPage /></MemoryRouter>)
+    await screen.findByText('CHK-1')
+    expect(list).toHaveBeenLastCalledWith({ limit: 100, offset: 0 })
+    await userEvent.click(screen.getByRole('button', { name: /next page/i }))
+    await waitFor(() => expect(list).toHaveBeenLastCalledWith({ limit: 100, offset: 100 }))
   })
 })

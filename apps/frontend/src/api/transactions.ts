@@ -1,8 +1,13 @@
 import type { StreamStatus, Transaction, TransactionCreate } from '../types/transaction'
 import { request } from './client'
 
-export function listTransactions(): Promise<Transaction[]> {
-  return request<Transaction[]>('/transactions')
+export function listTransactions(page?: { limit: number; offset: number }): Promise<Transaction[]> {
+  if (!page) return request<Transaction[]>('/transactions')
+  return request<Transaction[]>(`/transactions?limit=${page.limit}&offset=${page.offset}`)
+}
+
+export function countTransactions(): Promise<number> {
+  return request<number>('/transactions/count')
 }
 
 export function getTransaction(id: string): Promise<Transaction> {

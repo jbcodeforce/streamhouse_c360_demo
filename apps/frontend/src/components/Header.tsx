@@ -4,7 +4,7 @@ export default function Header() {
   return (
     <CarbonHeader aria-label="Streamhouse">
       <HeaderName href="/" prefix="Streamhouse">
-        C360 Demonstration - 1.0.2
+        C360 Demonstration - 1.0.3
       </HeaderName>
     </CarbonHeader>
   )

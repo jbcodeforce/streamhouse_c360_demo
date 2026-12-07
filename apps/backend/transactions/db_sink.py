@@ -146,3 +146,20 @@ def list_all() -> list[Transaction]:
         cur.execute("SELECT * FROM transactions ORDER BY transacted_at DESC")
         rows = cur.fetchall()
     return [Transaction(**row) for row in rows]
+
+
+def list_page(limit: int, offset: int) -> list[Transaction]:
+    """Newest first; ``transaction_id`` breaks ties so pages never overlap."""
+    with db.cursor(dict_rows=True) as cur:
+        cur.execute(
+            "SELECT * FROM transactions ORDER BY transacted_at DESC, transaction_id LIMIT %s OFFSET %s",
+            (limit, offset),
+        )
+        rows = cur.fetchall()
+    return [Transaction(**row) for row in rows]
+
+
+def count() -> int:
+    with db.cursor() as cur:
+        cur.execute("SELECT COUNT(*) FROM transactions")
+        return cur.fetchone()[0]

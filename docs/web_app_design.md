@@ -261,7 +261,7 @@ In live mode the backend (`analytics/providers.py`) runs five trivial `SELECT *`
 
 and `analytics/crm_aggregate.py` folds the pre-aggregated rows into the dashboard payload (`DataAnalytics`). Only the summary rows cross the wire; the aggregation stays in Flink. 
 
-![](./images/fct_c360_profile_db.png)
+![](./images/app/fct_c360_profile_db.png)
 
 * code involved:
 
@@ -275,7 +275,7 @@ and `analytics/crm_aggregate.py` folds the pre-aggregated rows into the dashboar
 
 The frontend exposes a widget to query customer profile given his/her name. Once clicking on `Search` the front end first goes to load customer record from the database via the customer service and resources and the get the profile by running a Flink Snapshot query to get the data out of the fact c360 profile topic/table:
 
-![](./images/snap_query_carter.png)
+![](./images/app/snap_query_carter.png)
 
 The process flow looks like:
 
@@ -285,7 +285,7 @@ The process flow looks like:
 
 The Frontend also exposes a widget to get a customer c360 profile given his/her last name
 
-![](./images/LT_execution_carter.png)
+![](./images/app/LT_execution_carter.png)
 
 This time the application logic flow leverages a client that use the REST API of lightning table:
 
